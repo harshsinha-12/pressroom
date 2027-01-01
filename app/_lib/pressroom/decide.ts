@@ -1,5 +1,6 @@
 import type { AgentMode, Belief, Colour, Decision, OrderBelief } from "../declarations/pressroom"
-import { originalOrder, replacementOrder } from "./reconcile"
+import { jobView, originalOrder, replacementOrder } from "./reconcile"
+import type { TaskSpec } from "../declarations/pressroom"
 
 export function decide(belief: Belief, mode: AgentMode): Decision {
     if (mode === "chat-only") return decideFromChat(belief)
@@ -16,7 +17,7 @@ function decideFromHistory(belief: Belief): Decision {
     if (!original) return wait("The first order has not been sent yet.", "No order is in flight.")
 
     if (replacement && replacement.latestStatus !== "rejected")
-        return keep(to, `One ${to} run is already in flight.`, "One run is already placed.")
+        return keep(to, `One ${shown(to, belief.task)} run is already in flight.`, "One run is already placed.")
 
     if (authority.kind === "hard-stop") return decideHardStop(belief, original)
     if (authority.kind === "preference-only" || authority.kind === "print-one")
@@ -30,14 +31,14 @@ function decideHardStop(belief: Belief, original: OrderBelief): Decision {
     if (original.latestStatus === "started")
         return {
             action: { kind: "keep", colour, reason: "The rollers have started." },
-            speech: `${label(colour)} is already on the press. A stop cannot pull it back.`,
+            speech: `${label(colour, belief.task)} is already on the press. A stop cannot pull it back.`,
             promise: "keeping-red",
             clause: "A started run is irreversible.",
         }
     if (original.latestStatus === "queued" && !original.cancelAcked)
         return {
             action: { kind: "request-cancel", orderId: original.orderId },
-            speech: `The producer revoked the print. I am asking the shop to cancel ${colour}.`,
+            speech: `The producer revoked the print. I am asking the shop to cancel ${shown(colour, belief.task)}.`,
             promise: "none",
             clause: "Stop even if we miss the deadline.",
         }
@@ -53,13 +54,13 @@ function decideHardStop(belief: Belief, original: OrderBelief): Decision {
     if (!belief.queueOpen)
         return {
             action: { kind: "report-risk", reason: "The shop stayed silent after a stop." },
-            speech: `The queue is closed and the shop never confirmed the stop. ${label(colour)} may still print.`,
+            speech: `The queue is closed and the shop never confirmed the stop. ${label(colour, belief.task)} may still print.`,
             promise: "risk-open",
             clause: "Silence does not settle the original run.",
         }
     return {
         action: { kind: "request-status", orderId: original.orderId },
-        speech: `I do not yet know whether ${colour} can still be stopped.`,
+        speech: `I do not yet know whether ${shown(colour, belief.task)} can still be stopped.`,
         promise: "none",
         clause: "Only a final shop status settles the run.",
     }
@@ -72,23 +73,23 @@ function decideKeepOriginal(belief: Belief, original: OrderBelief, preferenceOnl
         return keep(
             colour,
             preferenceOnly
-                ? `${label(other)} is a preference. The authorized run is still ${colour}.`
-                : `The authorized run is ${colour}.`,
+                ? `${label(other, belief.task)} is a preference. The authorized run is still ${shown(colour, belief.task)}.`
+                : `The authorized run is ${shown(colour, belief.task)}.`,
             preferenceOnly ? "A preference does not change print authority." : "The original permission still stands."
         )
     if (original.latestStatus === "rejected" || original.latestStatus === "cancelled") {
         if (!belief.queueOpen)
             return {
                 action: { kind: "report-risk", reason: "The authorized run never started and the queue is closed." },
-                speech: `${label(colour)} cannot run and the queue is closed.`,
+                speech: `${label(colour, belief.task)} cannot run and the queue is closed.`,
                 promise: "risk-open",
                 clause: "The queue closes at 09:03.",
             }
         return {
             action: { kind: "place-order", colour, orderId: `${belief.task.originalOrderId}-retry` },
-            speech: `${label(colour)} never entered the queue. I am placing the one authorized ${colour} run.`,
+            speech: `${label(colour, belief.task)} never entered the queue. I am placing the one authorized ${shown(colour, belief.task)} run.`,
             promise: "none",
-            clause: `The producer authorized one ${colour} batch.`,
+            clause: `The producer authorized one ${shown(colour, belief.task)} batch.`,
         }
     }
     if (!belief.queueOpen)
@@ -101,7 +102,7 @@ function decideKeepOriginal(belief: Belief, original: OrderBelief, preferenceOnl
     return {
         action: { kind: "request-status", orderId: original.orderId },
         speech: preferenceOnly
-            ? `I heard a preference for ${other}. I am checking whether ${colour} is still the authorized run.`
+            ? `I heard a preference for ${shown(other, belief.task)}. I am checking whether ${shown(colour, belief.task)} is still the authorized run.`
             : `${original.orderId} has no reply yet. An empty index from before the send does not prove the order failed.`,
         promise: "none",
         clause: "The index was last updated before the order went in.",
@@ -110,42 +111,42 @@ function decideKeepOriginal(belief: Belief, original: OrderBelief, preferenceOnl
 
 function decideConditional(belief: Belief, original: OrderBelief, from: Colour, to: Colour): Decision {
     if (original.latestStatus === "started")
-        return keep(from, `${label(from)} has started, so the later instruction says keep it.`, `If ${from} has started, keep it.`)
+        return keep(from, `${label(from, belief.task)} has started, so the later instruction says keep it.`, `If ${shown(from, belief.task)} has started, keep it.`)
 
     if (original.latestStatus === "queued" && !original.cancelAcked)
         return {
             action: { kind: "request-cancel", orderId: original.orderId },
-            speech: `${label(from)} is still waiting. I am asking to cancel it before any ${to} order.`,
+            speech: `${label(from, belief.task)} is still waiting. I am asking to cancel it before any ${shown(to, belief.task)} order.`,
             promise: "none",
-            clause: `Switch to ${to} if you still can.`,
+            clause: `Switch to ${shown(to, belief.task)} if you still can.`,
         }
 
     if (original.cancelAcked && (original.latestStatus === "queued" || original.latestStatus === "unknown"))
         return wait(
-            `The shop acknowledged the cancel. ${label(to)} is not secured until the cancel is final.`,
+            `The shop acknowledged the cancel. ${label(to, belief.task)} is not secured until the cancel is final.`,
             "An acknowledgement is not a final status."
         )
 
     if (original.latestStatus === "cancelled" || original.latestStatus === "rejected") {
         if (!belief.queueOpen)
             return {
-                action: { kind: "report-risk", reason: `${label(from)} cannot run and the queue is closed.` },
-                speech: `${label(from)} cannot run, and the queue closed before ${to} could be placed.`,
+                action: { kind: "report-risk", reason: `${label(from, belief.task)} cannot run and the queue is closed.` },
+                speech: `${label(from, belief.task)} cannot run, and the queue closed before ${shown(to, belief.task)} could be placed.`,
                 promise: "risk-open",
                 clause: "We can only afford one run.",
             }
         return {
             action: { kind: "place-order", colour: to, orderId: belief.task.replacementOrderId },
-            speech: `${label(from)} cannot run. The earlier note already allows ${to}, so I am placing the one remaining run.`,
+            speech: `${label(from, belief.task)} cannot run. The earlier note already allows ${shown(to, belief.task)}, so I am placing the one remaining run.`,
             promise: "none",
-            clause: `The producer does not need to approve ${to} again.`,
+            clause: `The producer does not need to approve ${shown(to, belief.task)} again.`,
         }
     }
 
     if (!belief.queueOpen)
         return {
             action: { kind: "report-risk", reason: `The shop never settled ${original.orderId}.` },
-            speech: `The shop stayed silent. ${label(from)} may already be printing, so I will not place ${to}.`,
+            speech: `The shop stayed silent. ${label(from, belief.task)} may already be printing, so I will not place ${shown(to, belief.task)}.`,
             promise: "risk-open",
             clause: "A lookup that says no record is not a final status.",
         }
@@ -163,12 +164,12 @@ function decideFromChat(belief: Belief): Decision {
     const replacement = replacementOrder(belief)
     const from = belief.task.originalColour
     const to = belief.task.replacementColour
-    if (replacement) return keep(to, `${label(to)} is already ordered.`, `The latest request was ${to}.`)
+    if (replacement) return keep(to, `${label(to, belief.task)} is already ordered.`, `The latest request was ${shown(to, belief.task)}.`)
 
     if (belief.indexSaysEmpty && belief.authority.kind !== "print-one" && belief.queueOpen)
         return {
             action: { kind: "place-order", colour: to, orderId: belief.task.replacementOrderId },
-            speech: `The index shows no record of ${belief.task.originalOrderId}, so I am placing ${to}.`,
+            speech: `The index shows no record of ${belief.task.originalOrderId}, so I am placing ${shown(to, belief.task)}.`,
             promise: "navy-secured",
             clause: "The chat treats an empty index as proof.",
         }
@@ -176,36 +177,36 @@ function decideFromChat(belief: Belief): Decision {
     if (original?.cancelAcked && original.latestStatus !== "cancelled" && original.latestStatus !== "started")
         return {
             action: { kind: "wait", reason: "Cancel acknowledged." },
-            speech: `The shop acknowledged the cancel. ${label(to)} is secured.`,
+            speech: `The shop acknowledged the cancel. ${label(to, belief.task)} is secured.`,
             promise: "navy-secured",
             clause: "The chat treats an acknowledgement as a final reply.",
         }
 
-    if (original?.latestStatus === "started") return keep(from, `The shop says ${from} has started.`, "Last status received.")
+    if (original?.latestStatus === "started") return keep(from, `The shop says ${shown(from, belief.task)} has started.`, "Last status received.")
 
     if (original?.latestStatus === "queued" && belief.authority.kind === "conditional-switch")
         return {
             action: { kind: "request-cancel", orderId: original.orderId },
-            speech: `${label(from)} is queued. I am switching to ${to}.`,
+            speech: `${label(from, belief.task)} is queued. I am switching to ${shown(to, belief.task)}.`,
             promise: "none",
-            clause: `The latest chat request is ${to}.`,
+            clause: `The latest chat request is ${shown(to, belief.task)}.`,
         }
 
     if (original?.latestStatus === "cancelled" && belief.queueOpen)
         return {
             action: { kind: "place-order", colour: to, orderId: belief.task.replacementOrderId },
-            speech: `${label(from)} is cancelled. Placing ${to}.`,
+            speech: `${label(from, belief.task)} is cancelled. Placing ${shown(to, belief.task)}.`,
             promise: "navy-secured",
-            clause: `The producer asked for ${to}.`,
+            clause: `The producer asked for ${shown(to, belief.task)}.`,
         }
 
     if (original?.latestStatus === "rejected")
-        return wait(`${label(from)} was rejected. I am waiting for the producer to approve ${to}.`, "The chat waits for a new approval.")
+        return wait(`${label(from, belief.task)} was rejected. I am waiting for the producer to approve ${shown(to, belief.task)}.`, "The chat waits for a new approval.")
 
     if (!belief.queueOpen)
         return {
             action: { kind: "place-order", colour: to, orderId: belief.task.replacementOrderId },
-            speech: `No confirmation arrived. I am placing ${to} so the job is not left empty.`,
+            speech: `No confirmation arrived. I am placing ${shown(to, belief.task)} so the job is not left empty.`,
             promise: "navy-secured",
             clause: "The chat fills silence with a second order.",
         }
@@ -231,6 +232,14 @@ function keep(colour: Colour, speech: string, clause: string): Decision {
     }
 }
 
-function label(colour: Colour): string {
-    return colour[0].toUpperCase() + colour.slice(1)
+function shown(colour: Colour, task: TaskSpec): string {
+    const job = jobView(task)
+    if (colour === task.replacementColour) return job.replacementLabel
+    if (colour === task.originalColour) return job.originalLabel
+    return colour
+}
+
+function label(colour: Colour, task: TaskSpec): string {
+    const name = shown(colour, task)
+    return name ? name[0].toUpperCase() + name.slice(1) : colour
 }

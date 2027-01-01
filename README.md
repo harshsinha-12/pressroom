@@ -8,17 +8,17 @@ A producer authorizes one batch of 80 red posters. Order R17 leaves at 09:01:00 
 
 1. Install dependencies with `npm install`.
 2. Start the desk with `npm run dev`.
-3. Open the local desk URL printed by the dev server.
-4. Choose a shop case, or set a general task: first colour and shop outcome. The same rules run when navy was ordered first.
+3. Open the local URL printed by the dev server. The landing page scrolls through the incident, the rules, the three desk steps, and the five shop cases. Start the tour, or open the desk directly.
+4. On the desk, choose a shop case, or set a general task: first colour and shop outcome. The same rules run when navy was ordered first. Take the tour again from the desk header.
 5. Press Play, or drag the clock, to watch the two minutes from 09:01:00 to 09:03:00.
 6. Switch between History-aware and Chat only. The comparison table shows both agents on every case.
 7. Change the producer note. The official note is a conditional switch. A hard stop withdraws permission to print. A bare preference does not.
-8. Press Read the note. The desk uses the model reading when `OPENAI_API_KEY` is set, and the local reading otherwise.
+8. Press Read the note. A master agent asks an instruction agent to read the note, then checks that reading against evidence, authority, recovery, and promise agents. The desk runs those agents locally.
 9. Press Copy brief to copy the case, authority, batch count, and poster count.
 
 History-aware decisions use shop time, final statuses, and the authority in the note. Chat only treats an empty index as proof and trusts the latest message.
 
-The desk works without an API key. If the model call fails, the desk keeps the local reading.
+The desk works without an API key. Read the note uses the local agent reports.
 
 ## Checks
 
@@ -36,6 +36,12 @@ The incident log is the only shop record. Each event has a shop time and an arri
 ```text
 Producer note
     -> /api/interpret
+    -> master agent
+         -> instruction agent
+         -> evidence agent
+         -> authority agent
+         -> recovery agent
+         -> promise agent
     -> authority
     -> runIncident
          -> shop events
@@ -50,7 +56,8 @@ Producer note
 | `app/_lib/declarations/pressroom.ts` | Authority, shop events, belief, decision, and score types |
 | `app/_lib/pressroom/scenarios.ts` | The five shop cases and their hidden outcomes |
 | `app/_lib/pressroom/interpret-instruction.ts` | Local reading of the producer note |
-| `app/api/interpret/route.ts` | Model reading when `OPENAI_API_KEY` is set, otherwise the local reading |
+| `app/_lib/pressroom/orchestrate.ts` | Local specialist agents and the master plan |
+| `app/api/interpret/route.ts` | Runs the local master agent and returns its reports. |
 | `app/_lib/pressroom/reconcile.ts` | Belief from events received so far, ordered by shop time |
 | `app/_lib/pressroom/decide.ts` | History-aware and chat-only decisions |
 | `app/_lib/pressroom/run-incident.ts` | Replays one task from 09:01:00 to 09:03:00. A task names the first order, both colours, and the shop outcome. |

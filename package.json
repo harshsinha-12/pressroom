@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test __tests__/pressroom/run-incident.test.ts"
+    "test": "tsx --test __tests__/pressroom/run-incident.test.ts __tests__/pressroom/orchestrate.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
