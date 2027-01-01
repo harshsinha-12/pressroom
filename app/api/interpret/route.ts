@@ -1,24 +1,11 @@
+import { sql } from "@/app/_lib/db"
 import { orchestrateWithModels } from "@/app/_lib/openai/responses"
 import { orchestrateLocally } from "@/app/_lib/pressroom/orchestrate"
 import type { Colour, TaskSpec } from "@/app/_lib/declarations/pressroom"
 
 const MAX_INSTRUCTION_LENGTH = 500
 const OUTCOMES = ["started", "queued", "queued-race", "rejected", "silence"] as const
-const MODEL_WINDOW_MS = 60_000
-const MODEL_CALLS_PER_VISITOR = 4
 const MODEL_CALLS_PER_WINDOW = 20
-
-type ModelBudget = {
-    windowStartedAt: number
-    globalCalls: number
-    visitors: Map<string, number>
-}
-
-const modelBudget: ModelBudget = {
-    windowStartedAt: Date.now(),
-    globalCalls: 0,
-    visitors: new Map(),
-}
 
 export async function POST(request: Request): Promise<Response> {
     const site = request.headers.get("sec-fetch-site")
@@ -44,7 +31,7 @@ export async function POST(request: Request): Promise<Response> {
     const outcome = readOutcome(body)
     const local = orchestrateLocally({ text, originalColour, replacementColour, outcome })
     const key = process.env.OPENAI_API_KEY
-    if (!key || !takeModelSlot(request)) return Response.json(local)
+    if (!key || !(await takeModelSlot())) return Response.json(local)
 
     try {
         const modelled = await orchestrateWithModels({ text, originalColour, replacementColour, outcome }, local, key)
@@ -54,26 +41,21 @@ export async function POST(request: Request): Promise<Response> {
     }
 }
 
-function takeModelSlot(request: Request): boolean {
-    const now = Date.now()
-    if (now - modelBudget.windowStartedAt >= MODEL_WINDOW_MS) {
-        modelBudget.windowStartedAt = now
-        modelBudget.globalCalls = 0
-        modelBudget.visitors.clear()
+async function takeModelSlot(): Promise<boolean> {
+    try {
+        const rows = await sql<{ calls: number }>(
+            `update model_budget
+             set calls = case when window_started_at < now() - interval '1 minute' then 1 else calls + 1 end,
+                 window_started_at = case when window_started_at < now() - interval '1 minute' then now() else window_started_at end
+             where id = $1
+               and (window_started_at < now() - interval '1 minute' or calls < $2)
+             returning calls`,
+            [1, MODEL_CALLS_PER_WINDOW],
+        )
+        return rows.length === 1
+    } catch {
+        return false
     }
-    if (modelBudget.globalCalls >= MODEL_CALLS_PER_WINDOW) return false
-    const visitor = visitorKey(request)
-    const used = modelBudget.visitors.get(visitor) ?? 0
-    if (used >= MODEL_CALLS_PER_VISITOR) return false
-    modelBudget.visitors.set(visitor, used + 1)
-    modelBudget.globalCalls += 1
-    return true
-}
-
-function visitorKey(request: Request): string {
-    const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    if (forwarded) return forwarded
-    return request.headers.get("x-real-ip")?.trim() || "unknown"
 }
 
 function readColour(body: object, key: string, fallback: Colour): Colour {
