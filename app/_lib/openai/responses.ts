@@ -61,6 +61,7 @@ export async function orchestrateWithModels(input: OrchestrateInput, local: Orch
         reports,
         source: "model",
         model: MASTER_MODEL,
+        specialist: SPECIALIST_MODEL,
     }
 }
 

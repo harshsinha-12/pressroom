@@ -20,6 +20,10 @@ export const TOUR_STEPS = [
         title: "Open the details if you want",
         body: "Show details reveals the shop messages, the producer note, and the two agents.",
     },
+    {
+        title: "See where AI is called",
+        body: "Under the hood shows the path. Luna and Terra run only after Read the note. The clock and the shop decision stay local.",
+    },
 ] as const
 
 type TourProps = {

@@ -18,6 +18,7 @@ import DeskTour, { TOUR_STEPS } from "@/app/_components/press-desk/DeskTour"
 import ResultPanel from "@/app/_components/press-desk/ResultPanel"
 import { RunCard, runState } from "@/app/_components/press-desk/RunCard"
 import Timeline from "@/app/_components/press-desk/Timeline"
+import UnderTheHood from "@/app/_components/press-desk/UnderTheHood"
 import { AGENT_NAMES, CASE_ORDER, isScenarioId, plainAuthority, plainCaseTitle, plainStatus, yesNo } from "@/app/_components/press-desk/desk-copy"
 import SiteHeader from "@/app/_components/site-header"
 
@@ -32,7 +33,8 @@ export default function PressDesk() {
     const [authority, setAuthority] = useState<Authority>(interpretInstruction(OFFICIAL_INSTRUCTION))
     const [second, setSecond] = useState(ORDER_SENT_SECOND)
     const [playing, setPlaying] = useState(false)
-    const [reading, setReading] = useState("Local reading")
+    const [reading, setReading] = useState("No AI call yet. Play uses local rules only.")
+    const [readSource, setReadSource] = useState<"idle" | "model" | "local" | "error">("idle")
     const [readingBusy, setReadingBusy] = useState(false)
     const [trace, setTrace] = useState<string[]>([])
     const [plan, setPlan] = useState("")
@@ -113,7 +115,8 @@ export default function PressDesk() {
     const handleInstruction = (text: string, from = view.originalLabel, to = view.replacementLabel) => {
         setInstruction(text)
         setAuthority(interpretInstruction(text, from, to))
-        setReading("Local reading")
+        setReading("No AI call yet. Play uses local rules only.")
+        setReadSource("idle")
         setTrace([])
         setPlan("")
     }
@@ -146,11 +149,13 @@ export default function PressDesk() {
             })
             const payload: unknown = response.ok ? await response.json() : null
             if (!payload || typeof payload !== "object" || !("source" in payload)) {
+                setReadSource("error")
                 setReading("The note could not be read. Try again.")
                 return
             }
-            const modelName = "model" in payload && typeof payload.model === "string" ? payload.model : null
-            setReading(payload.source === "model" ? `Master on ${modelName ?? "model"}` : "Local master")
+            const usedModel = payload.source === "model"
+            setReadSource(usedModel ? "model" : "local")
+            setReading(usedModel ? "Luna read the note. Terra wrote the plan." : "No AI call. Local rules read the note.")
             if ("authority" in payload && isAuthority(payload.authority)) setAuthority(payload.authority)
             if ("plan" in payload && typeof payload.plan === "string") setPlan(payload.plan)
             if ("reports" in payload && Array.isArray(payload.reports))
@@ -162,6 +167,7 @@ export default function PressDesk() {
                     })
                 )
         } catch {
+            setReadSource("error")
             setReading("The note could not be read. Try again.")
         } finally {
             setReadingBusy(false)
@@ -310,6 +316,10 @@ export default function PressDesk() {
                                     <ChevronDownIcon className={`transition-transform duration-200 ${showDetails ? "rotate-180" : ""}`} />
                                 </Button>
                             </div>
+                        </div>
+                        <div className={tourStep === 4 ? "bg-accent/60" : ""}>
+                            {tourAt(4)}
+                            <UnderTheHood busy={readingBusy} source={readSource} plan={plan} trace={trace} onReadNote={handleReadNote} />
                         </div>
                         {showDetails ? (
                             <DeskDetails

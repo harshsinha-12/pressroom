@@ -12,6 +12,7 @@ export type Orchestration = {
     reports: AgentReport[]
     source: "local" | "model"
     model: string | null
+    specialist: string | null
 }
 
 export type OrchestrateInput = {
@@ -36,6 +37,7 @@ export function orchestrateLocally(input: OrchestrateInput): Orchestration {
         reports,
         source: "local",
         model: null,
+        specialist: null,
     }
 }
 
