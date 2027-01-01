@@ -37,8 +37,8 @@ export default function DeskTour({
     const last = step === TOUR_STEPS.length - 1
 
     return (
-        <div className="fixed inset-x-4 bottom-4 z-20 mx-auto max-w-lg rounded-2xl border border-primary/40 bg-card p-4 shadow-lg md:inset-x-auto md:right-6">
-            <p className="font-mono text-xs text-primary">
+        <div className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-lg rounded-2xl border border-white/10 bg-[#101214] p-5 shadow-[0_20px_60px_rgb(0_0_0_/_45%)] md:inset-x-auto md:right-6">
+            <p className="font-mono text-xs text-[#d7c4a3]">
                 Tour {step + 1} of {TOUR_STEPS.length}
             </p>
             <h2 className="mt-1 text-lg font-medium">{current.title}</h2>

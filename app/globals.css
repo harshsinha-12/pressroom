@@ -72,7 +72,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -84,37 +84,37 @@
 }
 
 .dark {
-  --background: oklch(0.16 0.03 250);
-  --foreground: oklch(0.96 0.01 220);
-  --card: oklch(0.21 0.03 250);
-  --card-foreground: oklch(0.96 0.01 220);
-  --popover: oklch(0.21 0.03 250);
-  --popover-foreground: oklch(0.96 0.01 220);
-  --primary: oklch(0.82 0.12 210);
-  --primary-foreground: oklch(0.16 0.03 250);
-  --secondary: oklch(0.28 0.03 250);
-  --secondary-foreground: oklch(0.96 0.01 220);
-  --muted: oklch(0.26 0.03 250);
-  --muted-foreground: oklch(0.74 0.03 230);
-  --accent: oklch(0.28 0.04 210);
-  --accent-foreground: oklch(0.96 0.01 220);
-  --destructive: oklch(0.68 0.19 25);
-  --border: oklch(0.78 0.08 210 / 22%);
-  --input: oklch(0.78 0.08 210 / 18%);
-  --ring: oklch(0.82 0.12 210);
+  --background: #08090a;
+  --foreground: #f4f1ea;
+  --card: #101214;
+  --card-foreground: #f4f1ea;
+  --popover: #101214;
+  --popover-foreground: #f4f1ea;
+  --primary: #f4f1ea;
+  --primary-foreground: #08090a;
+  --secondary: #17191c;
+  --secondary-foreground: #f4f1ea;
+  --muted: #17191c;
+  --muted-foreground: #9a958c;
+  --accent: #1c1a17;
+  --accent-foreground: #f4f1ea;
+  --destructive: #e36a5c;
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 10%);
+  --ring: #d7c4a3;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: #101214;
+  --sidebar-foreground: #f4f1ea;
+  --sidebar-primary: #f4f1ea;
+  --sidebar-primary-foreground: #08090a;
+  --sidebar-accent: #17191c;
+  --sidebar-accent-foreground: #f4f1ea;
+  --sidebar-border: rgb(255 255 255 / 8%);
+  --sidebar-ring: #d7c4a3;
 }
 
 @layer base {
@@ -125,13 +125,11 @@
     @apply bg-background text-foreground;
   }
   html {
-    @apply font-sans;
+    @apply font-sans scroll-smooth;
   }
 }
 
-.desk-grid {
-  background-image:
-    linear-gradient(oklch(0.82 0.12 210 / 6%) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(0.82 0.12 210 / 6%) 1px, transparent 1px);
-  background-size: 28px 28px;
+.press-rule {
+  background-image: linear-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px);
+  background-size: 100% 72px;
 }

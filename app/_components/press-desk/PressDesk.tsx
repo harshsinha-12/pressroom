@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
@@ -19,6 +18,7 @@ import { FESTIVAL_TASK, originalOrder, reconcile } from "@/app/_lib/pressroom/re
 import { runIncident } from "@/app/_lib/pressroom/run-incident"
 import { SCENARIOS } from "@/app/_lib/pressroom/scenarios"
 import DeskTour, { TOUR_STEPS } from "@/app/_components/press-desk/DeskTour"
+import SiteHeader from "@/app/_components/site-header"
 
 const CASE_ORDER: ScenarioId[] = ["started", "queued", "queued-race", "rejected", "silence"]
 
@@ -163,39 +163,31 @@ export default function PressDesk() {
     }
 
     return (
-        <main className="desk-grid min-h-full">
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 md:px-8">
-                <div className="overflow-hidden rounded-2xl border border-primary/30">
-                    <img src="/og.jpg" alt="Pressroom print control room" className="h-36 w-full object-cover md:h-48" />
-                </div>
-
-                <header className="flex flex-col gap-3 border-b border-border pb-5 md:flex-row md:items-end md:justify-between">
-                    <div className="flex flex-col gap-2">
-                        <div className="flex flex-wrap items-center gap-3">
-                            <Link href="/" className="font-mono text-xs tracking-[0.28em] text-primary uppercase">
-                                Pressroom
-                            </Link>
-                            <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setTourStep(0)}>
-                                Take the tour
-                            </button>
-                        </div>
-                        <h1 className="text-4xl leading-none md:text-5xl">Did the press start?</h1>
-                        <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
+        <main className="min-h-full bg-background">
+            <SiteHeader desk />
+            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-8">
+                <header className="flex flex-col gap-4 border-b border-white/8 pb-6 md:flex-row md:items-end md:justify-between">
+                    <div className="flex flex-col gap-3">
+                        <button type="button" className="w-fit text-sm text-muted-foreground hover:text-foreground" onClick={() => setTourStep(0)}>
+                            Take the tour
+                        </button>
+                        <h1 className="text-4xl leading-none font-medium tracking-[-0.04em] md:text-5xl">Did the press start?</h1>
+                        <p className="max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">
                             Choose what the shop did. Press Play. A safe result is one batch of posters.
                         </p>
                         <Button type="button" variant="outline" onClick={() => setShowDetails((current) => !current)}>
                             {showDetails ? "Hide details" : "Show details"}
                         </Button>
                     </div>
-                    <div className="rounded-2xl border border-primary/40 bg-card px-4 py-3">
+                    <div className="rounded-2xl border border-white/8 bg-card px-4 py-3">
                         <p className="font-mono text-xs text-muted-foreground">Shop clock</p>
-                        <p className="font-mono text-4xl text-primary">{formatClock(shopSecond(second))}</p>
+                        <p className="font-mono text-4xl text-[#d7c4a3]">{formatClock(shopSecond(second))}</p>
                         <p className="text-xs text-muted-foreground">Queue closes at 09:03:00</p>
                     </div>
                 </header>
 
                 {showDetails ? (
-                <section className="grid gap-3 rounded-2xl border border-border bg-card/80 p-4 md:grid-cols-[1fr_1fr_auto]">
+                <section className="grid gap-3 rounded-2xl border border-white/8 bg-card p-4 md:grid-cols-[1fr_1fr_auto]">
                     <label className="flex flex-col gap-1 text-sm">
                         First colour
                         <select
@@ -246,7 +238,7 @@ export default function PressDesk() {
                                 setOutcome(id === "queued-race" ? "queued-race" : id === "silence" ? "silence" : id === "queued" ? "queued" : id === "rejected" ? "rejected" : "started")
                                 setPlaying(false)
                             }}
-                            className={`rounded-xl border px-3 py-3 text-left text-sm ${scenarioId === id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card/80"}`}
+                            className={`rounded-xl border px-3 py-3 text-left text-sm ${scenarioId === id ? "border-[#f4f1ea] bg-[#f4f1ea] text-[#08090a]" : "border-white/8 bg-card text-foreground"}`}
                         >
                             <span className="block font-medium">{plainCaseTitle(id, originalColour)}</span>
                         </button>
@@ -255,7 +247,7 @@ export default function PressDesk() {
                 </section>
 
                 <section className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-                    <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card/90 p-4">
+                    <div className="flex flex-col gap-4 rounded-2xl border border-white/8 bg-card p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <h2 className="text-lg font-medium">2. Press Play</h2>
                             {showDetails ? (
@@ -305,11 +297,11 @@ export default function PressDesk() {
                         </div>
                         ) : null}
                         {latestSpeech && latestSpeech.kind === "agent-message" ? (
-                            <p className="rounded-xl border border-primary/30 bg-background/40 px-3 py-2 text-sm">{latestSpeech.text}</p>
+                            <p className="rounded-xl border border-white/8 bg-background px-3 py-2 text-sm">{latestSpeech.text}</p>
                         ) : null}
                     </div>
 
-                    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card/90 p-4">
+                    <div className="flex flex-col gap-3 rounded-2xl border border-white/8 bg-card p-4">
                         <h2 className="text-lg font-medium">3. Result at 09:03</h2>
                         <p className="text-base">{plainResult(result.score, result.authority.kind, originalColour)}</p>
                         <p className="text-sm text-muted-foreground">
@@ -370,26 +362,26 @@ export default function PressDesk() {
 
                 {showDetails ? (
                 <section className="grid gap-4 lg:grid-cols-2">
-                    <div className="rounded-2xl border border-border bg-card/90 p-4">
+                    <div className="rounded-2xl border border-white/8 bg-card p-4">
                         <h2 className="mb-3 text-lg font-medium">What the desk has received</h2>
                         <ol className="flex max-h-96 flex-col gap-2 overflow-auto text-sm">
                             {visible.length === 0 ? <li className="text-muted-foreground">No events yet. Play from 09:01.</li> : null}
                             {visible.map((event, index) => (
                                 <li key={`${event.kind}-${event.receivedAt}-${index}`} className="grid grid-cols-[4.5rem_1fr] gap-2">
-                                    <span className="font-mono text-primary">{formatClock(event.receivedAt)}</span>
+                                    <span className="font-mono text-[#d7c4a3]">{formatClock(event.receivedAt)}</span>
                                     <span>{describeEvent(event)}</span>
                                 </li>
                             ))}
                         </ol>
                     </div>
-                    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card/90 p-4">
+                    <div className="flex flex-col gap-3 rounded-2xl border border-white/8 bg-card p-4">
                         <div className="flex items-center justify-between gap-2">
                             <h2 className="text-lg font-medium">Decision at close</h2>
                             <Button type="button" size="sm" variant="outline" onClick={handleCopyBrief}>
                                 Copy brief
                             </Button>
                         </div>
-                        {briefState ? <p className="text-sm text-primary">{briefState}</p> : null}
+                        {briefState ? <p className="text-sm text-[#d7c4a3]">{briefState}</p> : null}
                         <p>{result.summary}</p>
                         <div className="flex flex-wrap gap-2">
                             <ScoreBadge label="Batches" value={String(result.score.batches)} bad={result.score.batches !== 1 && result.authority.kind !== "hard-stop"} />
@@ -452,7 +444,7 @@ function posterLabel(events: ShopEvent[], orderId: string, colour: Colour): stri
 function Poster({ colour, label }: { colour: Colour; label: string }) {
     const active = label !== "Not ordered"
     return (
-        <div className={`rounded-xl border p-4 ${colour === "red" ? "border-red-400/40 bg-red-950/80 text-red-50" : "border-sky-400/40 bg-slate-950/80 text-sky-50"} ${active ? "opacity-100" : "opacity-40"}`}>
+        <div className={`rounded-xl p-4 ${colour === "red" ? "bg-[#7a2e2a] text-[#f8ece8]" : "bg-[#1b2a44] text-[#e7eef8]"} ${active ? "opacity-100" : "opacity-40"}`}>
             <p className="font-mono text-xs tracking-[0.18em] uppercase">{colour} batch</p>
             <p className="mt-6 text-2xl font-medium">{label}</p>
             <p className="mt-2 text-sm opacity-80">80 posters</p>
@@ -462,7 +454,7 @@ function Poster({ colour, label }: { colour: Colour; label: string }) {
 
 function Fact({ label, value }: { label: string; value: string }) {
     return (
-        <div className="rounded-xl border border-border bg-background/30 px-3 py-2">
+        <div className="rounded-xl border border-white/8 bg-background px-3 py-2">
             <p className="font-mono text-xs text-muted-foreground">{label}</p>
             <p className="text-sm">{value}</p>
         </div>

@@ -8,7 +8,7 @@ A producer authorizes one batch of 80 red posters. Order R17 leaves at 09:01:00 
 
 1. Install dependencies with `npm install`.
 2. Start the desk with `npm run dev`.
-3. Open the local URL printed by the dev server. The landing page explains the incident. Start the tour, or open the desk directly.
+3. Open the local URL printed by the dev server. The landing page scrolls through the incident, the rules, the three desk steps, and the five shop cases. Start the tour, or open the desk directly.
 4. On the desk, choose a shop case, or set a general task: first colour and shop outcome. The same rules run when navy was ordered first. Take the tour again from the desk header.
 5. Press Play, or drag the clock, to watch the two minutes from 09:01:00 to 09:03:00.
 6. Switch between History-aware and Chat only. The comparison table shows both agents on every case.
