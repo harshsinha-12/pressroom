@@ -9,6 +9,7 @@ import type { Authority, Colour, ScenarioId, TaskSpec } from "@/app/_lib/declara
 import { QUEUE_CLOSE_SECOND } from "@/app/_lib/configs/pressroom"
 import { formatClock } from "@/app/_lib/pressroom/clock"
 import { actionResult, type DeskAction, type DeskActionId } from "@/app/_lib/pressroom/desk-actions"
+import type { FollowUp } from "@/app/_lib/pressroom/follow-ups"
 import { FESTIVAL_TASK, jobView } from "@/app/_lib/pressroom/reconcile"
 import { runIncident } from "@/app/_lib/pressroom/run-incident"
 import type { UseCase } from "@/app/_lib/pressroom/parse-use-case"
@@ -19,22 +20,26 @@ import { RunCard, runState } from "@/app/_components/press-desk/RunCard"
 import { describeEvent, isScenarioId } from "@/app/_components/press-desk/desk-copy"
 import SiteHeader from "@/app/_components/site-header"
 
-const EXAMPLES = [
+const EXAMPLES: FollowUp[] = [
     {
-        label: "Festival posters, already printing",
-        text: "80 red festival posters. The connection dropped. The shop later says red is already printing. Switch to navy if you still can.",
+        label: "Festival posters, connection dropped, red already printing",
+        text: "We ordered 80 festival posters in red at 09:01. The connection dropped before the shop answered. The shop list looked empty, but it was last updated at 09:00:50. The producer then said switch to navy if you still can, and keep red if it has started. The shop later said red is already printing. What should we do?",
     },
     {
-        label: "Team shirts, still waiting",
-        text: "40 black team shirts. The shop says they are still waiting. Switch to white if you still can.",
+        label: "Team shirts still waiting, producer wants white",
+        text: "We ordered 40 team shirts in black. The shop says the run is still waiting in the queue, so a cancel can still land. The producer wants white only if black can still be stopped, and we can only afford one run. Can we cancel black and place white?",
     },
     {
-        label: "Dinner menus, no answer",
-        text: "120 cream dinner menus. The shop never answered. Switch to kraft if you still can.",
+        label: "Dinner menus, shop never answered",
+        text: "We ordered 120 dinner menus on cream stock. The connection dropped and the shop never answered before the queue closed. The producer asked for kraft if we still can. Should we place a second order, or wait?",
     },
 ]
 
 const THOUGHT_STEPS = ["Parsing your job", "Reading the shop record", "Checking the one-run rule", "Drafting the plan"]
+
+function clockMs(): number {
+    return Date.now()
+}
 
 type Turn = {
     id: string
@@ -65,10 +70,14 @@ export default function ChatDesk() {
     const requestedCase = searchParams.get("case")
     const [draft, setDraft] = useState("")
     const [turns, setTurns] = useState<Turn[]>([])
+    const [followUps, setFollowUps] = useState<FollowUp[]>(EXAMPLES)
+    const [followSource, setFollowSource] = useState<"starter" | "local" | "model">("starter")
     const [busy, setBusy] = useState(false)
     const [tourStep, setTourStep] = useState<number | null>(searchParams.get("tour") === "1" ? 0 : null)
     const latestTurnRef = useRef<HTMLDivElement>(null)
+    const pillRowRef = useRef<HTMLDivElement>(null)
     const startedCase = useRef(false)
+    const turnSeq = useRef(0)
     const turnCount = turns.length
 
     useEffect(() => {
@@ -76,11 +85,16 @@ export default function ChatDesk() {
         latestTurnRef.current?.scrollIntoView({ block: "start" })
     }, [turnCount])
 
+    useEffect(() => {
+        if (pillRowRef.current) pillRowRef.current.scrollLeft = 0
+    }, [followUps])
+
     const send = async (text: string) => {
         const question = text.trim()
         if (!question || busy) return
-        const id = `turn-${Date.now()}`
-        const started = Date.now()
+        turnSeq.current += 1
+        const id = `turn-${turnSeq.current}`
+        const started = clockMs()
         setBusy(true)
         setDraft("")
         setTurns((current) => [
@@ -102,7 +116,7 @@ export default function ChatDesk() {
 
         const ticker = window.setInterval(() => {
             setTurns((current) =>
-                current.map((turn) => (turn.id === id && turn.status === "thinking" ? { ...turn, thoughtMs: Date.now() - started } : turn))
+                current.map((turn) => (turn.id === id && turn.status === "thinking" ? { ...turn, thoughtMs: clockMs() - started } : turn))
             )
         }, 100)
         const stepper = window.setInterval(() => {
@@ -120,30 +134,53 @@ export default function ChatDesk() {
                 body: JSON.stringify({ text: question }),
             })
             const body: unknown = response.ok ? await response.json() : null
-            const wait = Math.max(0, 2800 - (Date.now() - started))
+            const wait = Math.max(0, 2800 - (clockMs() - started))
             if (wait > 0) await new Promise((resolve) => window.setTimeout(resolve, wait))
             window.clearInterval(ticker)
             window.clearInterval(stepper)
             if (!isDeskPayload(body)) {
-                setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, status: "error", thoughtMs: Date.now() - started, thoughtOpen: false } : turn)))
+                setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, status: "error", thoughtMs: clockMs() - started, thoughtOpen: false } : turn)))
                 playSound("error")
                 return
             }
             setTurns((current) =>
                 current.map((turn) =>
                     turn.id === id
-                        ? { ...turn, status: "ready", payload: body, thoughtMs: Date.now() - started, step: THOUGHT_STEPS.length - 1, thoughtOpen: false }
+                        ? { ...turn, status: "ready", payload: body, thoughtMs: clockMs() - started, step: THOUGHT_STEPS.length - 1, thoughtOpen: false }
                         : turn
                 )
             )
             playSound("success")
+            void loadFollowUps(question, body.useCase)
         } catch {
             window.clearInterval(ticker)
             window.clearInterval(stepper)
-            setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, status: "error", thoughtMs: Date.now() - started, thoughtOpen: false } : turn)))
+            setTurns((current) => current.map((turn) => (turn.id === id ? { ...turn, status: "error", thoughtMs: clockMs() - started, thoughtOpen: false } : turn)))
             playSound("error")
         } finally {
             setBusy(false)
+        }
+    }
+
+    const loadFollowUps = async (question: string, useCase: UseCase) => {
+        try {
+            const response = await fetch("/api/followups", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question, useCase }),
+            })
+            const body: unknown = response.ok ? await response.json() : null
+            if (!body || typeof body !== "object" || !("questions" in body) || !Array.isArray(body.questions)) return
+            const questions = body.questions.flatMap((item) => {
+                if (!item || typeof item !== "object" || !("label" in item) || !("text" in item)) return []
+                if (typeof item.label !== "string" || typeof item.text !== "string") return []
+                return [{ label: item.label, text: item.text }]
+            })
+            if (questions.length === 0) return
+            setFollowUps(questions)
+            setFollowSource("source" in body && body.source === "model" ? "model" : "local")
+        } catch {
+            // Keep the previous pills if the follow-up call fails.
         }
     }
 
@@ -172,26 +209,13 @@ export default function ChatDesk() {
                     />
                 ) : null}
 
-                <div className="flex flex-1 flex-col gap-8 pb-40" aria-live="polite">
+                <div className="flex flex-1 flex-col gap-8 pb-52" aria-live="polite">
                     {turns.length === 0 ? (
                         <div className="pt-10">
                             <h1 className="text-3xl font-semibold tracking-[-0.04em]">What job should we check?</h1>
                             <p className="mt-3 max-w-xl text-base leading-7 text-muted-foreground">
                                 Ask in your own words. Pressroom reads the job, shows its thinking, and builds the desk for that run.
                             </p>
-                            <div className="mt-6 flex flex-wrap gap-2">
-                                {EXAMPLES.map((example) => (
-                                    <button
-                                        key={example.label}
-                                        type="button"
-                                        data-sound="select"
-                                        className="pressable rounded-full border px-3 py-1.5 text-sm hover:bg-secondary"
-                                        onClick={() => void send(example.text)}
-                                    >
-                                        {example.label}
-                                    </button>
-                                ))}
-                            </div>
                         </div>
                     ) : null}
 
@@ -223,6 +247,26 @@ export default function ChatDesk() {
                 </div>
 
                 <div className="sticky bottom-0 bg-background pt-2 pb-3">
+                    <div className="mb-2">
+                        <p className="mb-2 text-xs text-muted-foreground">
+                            {busy ? "Reading the job" : followSource === "starter" ? "Start with a job" : followSource === "model" ? "Follow-ups from this question" : "Related questions"}
+                        </p>
+                        <div ref={pillRowRef} className="flex flex-wrap gap-2">
+                            {followUps.map((item) => (
+                                <button
+                                    key={item.label}
+                                    type="button"
+                                    data-sound="select"
+                                    disabled={busy}
+                                    title={item.text}
+                                    className="pressable shrink-0 rounded-full border bg-background px-3 py-1.5 text-sm hover:bg-secondary disabled:opacity-50"
+                                    onClick={() => void send(item.text)}
+                                >
+                                    {item.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                     <form
                         className="rounded-2xl border bg-background px-3 py-3 shadow-[0_8px_30px_rgb(16_19_28/8%)]"
                         onSubmit={(event) => {
@@ -245,7 +289,7 @@ export default function ChatDesk() {
                             }}
                             placeholder="Ask Pressroom about a job"
                             rows={2}
-                            maxLength={800}
+                            maxLength={1200}
                             className="w-full resize-none bg-transparent text-base outline-none placeholder:text-muted-foreground"
                         />
                         <div className="mt-2 flex items-center justify-between">
@@ -413,6 +457,14 @@ function JobCard({ turn, onChoose, onToggleRecord }: { turn: Turn; onChoose: (ac
                     </div>
                 </dl>
             </div>
+            <div className="mt-4 grid gap-2 px-5">
+                <p className="text-sm font-semibold">Key readings</p>
+                <ul className="flex flex-col gap-1.5 text-sm leading-6 text-muted-foreground">
+                    <li>First run: {view.originalLabel}. Replacement: {view.replacementLabel}.</li>
+                    <li>Shop outcome: {outcomeReading(payload.useCase.outcome, view.originalLabel)}.</li>
+                    <li>Rule: {payload.authority.kind === "conditional-switch" ? `Switch to ${view.replacementLabel} only while ${view.originalLabel} can still stop.` : payload.plan}</li>
+                </ul>
+            </div>
             <div className="mt-4 grid gap-3 px-5 sm:grid-cols-2">
                 <RunCard colour={task.originalColour} state={runState(events, task.originalColour)} label={view.originalLabel} quantity={view.quantity} unit={view.unit} />
                 <RunCard colour={task.replacementColour} state={runState(events, task.replacementColour)} label={view.replacementLabel} quantity={view.quantity} unit={view.unit} />
@@ -470,6 +522,21 @@ function JobCard({ turn, onChoose, onToggleRecord }: { turn: Turn; onChoose: (ac
                     {turn.showRecord ? "Hide the shop record" : "View the shop record"}
                 </button>
             </div>
+            <ol className="mt-4 border-t bg-background px-5 py-3 text-sm leading-6">
+                {opening.slice(0, 4).map((event, index) => (
+                    <li key={`preview-${event.kind}-${event.receivedAt}-${index}`} className="grid grid-cols-[4.5rem_1fr] gap-3 py-1">
+                        <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatClock(event.receivedAt)}</span>
+                        <span>
+                            {describeEvent(event, {
+                                original: view.originalLabel,
+                                replacement: view.replacementLabel,
+                                originalColour: task.originalColour,
+                                replacementColour: task.replacementColour,
+                            })}
+                        </span>
+                    </li>
+                ))}
+            </ol>
             {turn.showRecord ? (
                 <ol className="border-t bg-background px-5 py-3 text-sm leading-6">
                     {record.map((event, index) => (
@@ -527,6 +594,14 @@ function IconButton({ label, pressed, onClick, children }: { label: string; pres
     )
 }
 
+function outcomeReading(outcome: ScenarioId, original: string): string {
+    if (outcome === "started") return `${original} is already printing, so the first run cannot be pulled back`
+    if (outcome === "queued") return `${original} is still waiting, so a cancel can still land`
+    if (outcome === "queued-race") return `a cancel can lose the race with the ${original} press`
+    if (outcome === "rejected") return `${original} never entered the queue`
+    return "the shop has not answered, so the first run is still unsettled"
+}
+
 function answerFor(payload: DeskPayload): string {
     const job = payload.useCase
     const recommended = payload.actions.find((action) => action.recommended)
@@ -558,8 +633,8 @@ function taskFromUseCase(useCase: UseCase): TaskSpec {
 function caseExample(id: ScenarioId): string {
     if (id === "queued") return EXAMPLES[1].text
     if (id === "silence") return EXAMPLES[2].text
-    if (id === "rejected") return "80 red festival posters. The shop says red was never accepted. Switch to navy if you still can."
-    if (id === "queued-race") return "80 red festival posters. A cancel came too late and red started after. Switch to navy if you still can."
+    if (id === "rejected") return "We ordered 80 festival posters in red. The shop says red was never accepted and never entered the queue. The producer said switch to navy if you still can. Should we place navy?"
+    if (id === "queued-race") return "We ordered 80 festival posters in red. We asked to cancel, but the cancel came too late and red started after. The producer said switch to navy if you still can. What should we keep?"
     return EXAMPLES[0].text
 }
 

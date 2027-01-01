@@ -4,7 +4,7 @@ import { deskActions } from "@/app/_lib/pressroom/desk-actions"
 import { orchestrateLocally } from "@/app/_lib/pressroom/orchestrate"
 import { parseUseCase } from "@/app/_lib/pressroom/parse-use-case"
 
-const MAX_USE_CASE_LENGTH = 800
+const MAX_USE_CASE_LENGTH = 1200
 
 export async function POST(request: Request): Promise<Response> {
     const site = request.headers.get("sec-fetch-site")
@@ -23,7 +23,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const text = body.text.trim()
     if (!text || text.length > MAX_USE_CASE_LENGTH)
-        return Response.json({ message: "The use case must be between 1 and 800 characters." }, { status: 400 })
+        return Response.json({ message: "The use case must be between 1 and 1200 characters." }, { status: 400 })
 
     const localCase = parseUseCase(text)
     const key = process.env.OPENAI_API_KEY

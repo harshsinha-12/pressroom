@@ -1,6 +1,7 @@
 import { MASTER_MODEL, OPENAI_RESPONSES_URL, SPECIALIST_MODEL } from "../configs/models"
 import type { Authority, Colour } from "../declarations/pressroom"
 import type { AgentReport, OrchestrateInput, Orchestration } from "../pressroom/orchestrate"
+import { readFollowUps, type FollowUp } from "../pressroom/follow-ups"
 import { readUseCase, type UseCase } from "../pressroom/parse-use-case"
 
 const AUTHORITY_SCHEMA = {
@@ -31,6 +32,28 @@ const USE_CASE_SCHEMA = {
     },
 } as const
 
+const FOLLOW_UP_SCHEMA = {
+    type: "object",
+    additionalProperties: false,
+    required: ["questions"],
+    properties: {
+        questions: {
+            type: "array",
+            minItems: 3,
+            maxItems: 4,
+            items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["label", "text"],
+                properties: {
+                    label: { type: "string" },
+                    text: { type: "string" },
+                },
+            },
+        },
+    },
+} as const
+
 const MASTER_SCHEMA = {
     type: "object",
     additionalProperties: false,
@@ -54,6 +77,19 @@ export async function readUseCaseWithModel(text: string, key: string): Promise<U
         input: text,
     })
     return readUseCase(parsed)
+}
+
+export async function readFollowUpsWithModel(question: string, useCase: UseCase, key: string): Promise<FollowUp[] | null> {
+    const parsed = await askModel({
+        key,
+        model: SPECIALIST_MODEL,
+        schemaName: "follow_ups",
+        schema: FOLLOW_UP_SCHEMA,
+        instructions:
+            "Write 3 or 4 follow-up questions a person might ask next about this same job. Each label is a short pill, under 60 characters. Each text is a full, specific use case of 2 to 4 sentences: quantity, first option, replacement, shop facts, and the producer rule. Vary the shop outcome: already printing, still waiting, cancel too late, never accepted, or no answer. Keep the same job unless the question clearly names another.",
+        input: JSON.stringify({ question, useCase }),
+    })
+    return readFollowUps(parsed)
 }
 
 export async function orchestrateWithModels(input: OrchestrateInput, local: Orchestration, key: string): Promise<Orchestration> {

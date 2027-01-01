@@ -55,12 +55,17 @@ export function readUseCase(value: unknown): UseCase | null {
 
 function readLabels(lower: string): { original: string; replacement: string } {
     const found = OPTIONS.filter((option) => new RegExp(`\\b${option}\\b`).test(lower))
-    const switched = lower.match(/\b(?:switch|change|move)\s+to\s+([a-z]+)/)
-    const wanted = lower.match(/\b(?:want|wants|wanted|prefer|instead)\s+([a-z]+)/)
-    const first = lower.match(/\b(?:ordered|order|first|in)\s+([a-z]+)/)
-    const original = first?.[1] && !UNITS.includes(first[1]) ? first[1] : found[0] ?? "red"
-    const replacement = switched?.[1] ?? wanted?.[1] ?? found.find((item) => item !== original) ?? (original === "red" ? "navy" : "white")
+    const switched = usableLabel(lower.match(/\b(?:switch|change|move)\s+to\s+([a-z]+)/)?.[1])
+    const wanted = usableLabel(lower.match(/\b(?:want|wants|wanted|prefer|instead)\s+([a-z]+)/)?.[1])
+    const namedFirst = [...lower.matchAll(/\b(?:ordered|order|first|in)\s+([a-z]+)/g)].map((match) => usableLabel(match[1])).find(Boolean)
+    const original = namedFirst ?? found[0] ?? "red"
+    const replacement = switched ?? wanted ?? found.find((item) => item !== original) ?? (original === "red" ? "navy" : "white")
     return { original, replacement }
+}
+
+function usableLabel(value: string | undefined): string | undefined {
+    if (!value || UNITS.includes(value) || ["order", "first", "run", "shop", "queue", "the", "a", "an"].includes(value)) return undefined
+    return value
 }
 
 function readOutcome(lower: string): ScenarioId {
