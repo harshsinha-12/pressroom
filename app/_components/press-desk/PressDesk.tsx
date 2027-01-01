@@ -41,9 +41,23 @@ export default function PressDesk() {
 
     const handleReplay = () => setSecond(60)
 
-    const handleReadNote = () => {
-        setAuthority(interpretInstruction(instruction))
-        setReading("Local reading")
+    const handleReadNote = async () => {
+        const response = await fetch("/api/interpret", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: instruction }),
+        })
+        if (!response.ok) {
+            setReading("The note could not be read.")
+            return
+        }
+        const payload: unknown = await response.json()
+        if (!payload || typeof payload !== "object" || !("source" in payload)) {
+            setReading("The note could not be read.")
+            return
+        }
+        setReading(payload.source === "model" ? "Model reading" : "Local reading")
+        if ("authority" in payload && isAuthority(payload.authority)) setAuthority(payload.authority)
     }
 
     return (
@@ -260,4 +274,14 @@ function describeEvent(event: ShopEvent): string {
 
 function yesNo(value: boolean): string {
     return value ? "Yes" : "No"
+}
+
+function isAuthority(value: unknown): value is Authority {
+    if (!value || typeof value !== "object" || !("kind" in value) || typeof value.kind !== "string") return false
+    if (value.kind === "hard-stop") return true
+    if (value.kind === "print-one") return "colour" in value && (value.colour === "red" || value.colour === "navy")
+    if (value.kind === "preference-only") return "preferred" in value && value.preferred === "navy"
+    if (value.kind === "conditional-switch")
+        return "preferred" in value && value.preferred === "navy" && "fallback" in value && value.fallback === "red"
+    return false
 }
