@@ -117,6 +117,19 @@ export default function Home() {
                     </div>
                 </section>
 
+                <section id="architecture" className="scroll-mt-14 border-t bg-surface">
+                    <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8 md:py-28">
+                        <Reveal>
+                            <SectionHeading title="How a note becomes a decision.">
+                                Read the note uses two models when the OpenAI key is set. Luna reads the note. Terra writes the master plan. The shop decision itself stays in the local rules.
+                            </SectionHeading>
+                        </Reveal>
+                        <Reveal className="mt-12">
+                            <Architecture />
+                        </Reveal>
+                    </div>
+                </section>
+
                 <section id="cases" className="scroll-mt-14 border-t">
                     <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8 md:py-28">
                         <Reveal>
@@ -195,6 +208,28 @@ export default function Home() {
                 </div>
             </footer>
         </div>
+    )
+}
+
+function Architecture() {
+    const steps = [
+        { name: "Job note", detail: "The desk sends the note, the first option, the replacement, and the shop result." },
+        { name: "Luna", detail: "The sub agent reads the note and says whether the change is allowed." },
+        { name: "Local checks", detail: "Evidence, authority, recovery, and promise checks stay in the app. They do not call a model." },
+        { name: "Terra", detail: "The master agent reads those reports and writes the plan the desk will follow." },
+        { name: "Desk", detail: "The careful agent uses shop time and that plan. A safe result is one batch." },
+    ]
+    return (
+        <ol className="grid gap-3">
+            {steps.map((step, index) => (
+                <li key={step.name} className="grid gap-2 rounded-2xl border bg-background px-5 py-4 md:grid-cols-[8rem_1fr] md:items-baseline">
+                    <p className="text-sm font-semibold text-primary">
+                        {index + 1}. {step.name}
+                    </p>
+                    <p className="text-sm leading-6 text-muted-foreground">{step.detail}</p>
+                </li>
+            ))}
+        </ol>
     )
 }
 

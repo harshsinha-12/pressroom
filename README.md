@@ -13,12 +13,12 @@ A producer authorizes one batch of 80 red posters. Order R17 leaves at 09:01:00 
 5. Press Play, or drag the clock, to watch the two minutes from 09:01:00 to 09:03:00.
 6. Switch between History-aware and Chat only. The comparison table shows both agents on every case.
 7. Change the producer note. The official note is a conditional switch. A hard stop withdraws permission to print. A bare preference does not.
-8. Press Read the note. A master agent asks an instruction agent to read the note, then checks that reading against evidence, authority, recovery, and promise agents. The desk runs those agents locally.
+8. Press Read the note. Luna reads the note. Local checks cover evidence, authority, recovery, and promise. Terra writes the master plan. Without `OPENAI_API_KEY`, the same steps run locally.
 9. Press Copy brief to copy the case, authority, batch count, and poster count.
 
 History-aware decisions use shop time, final statuses, and the authority in the note. Chat only treats an empty index as proof and trusts the latest message.
 
-The desk works without an API key. Read the note uses the local agent reports.
+The desk works without an API key. With `OPENAI_API_KEY`, Read the note uses Luna and Terra. If a model call fails, the desk keeps the local agent reports.
 
 ## Checks
 

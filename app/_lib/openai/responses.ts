@@ -8,8 +8,8 @@ const AUTHORITY_SCHEMA = {
     required: ["kind", "preferred", "fallback", "finding"],
     properties: {
         kind: { type: "string", enum: ["print-one", "conditional-switch", "hard-stop", "preference-only"] },
-        preferred: { type: "string", enum: ["red", "navy"] },
-        fallback: { type: "string", enum: ["red", "navy"] },
+        preferred: { type: "string" },
+        fallback: { type: "string" },
         finding: { type: "string" },
     },
 } as const
@@ -20,8 +20,8 @@ const MASTER_SCHEMA = {
     required: ["kind", "preferred", "fallback", "plan"],
     properties: {
         kind: { type: "string", enum: ["print-one", "conditional-switch", "hard-stop", "preference-only"] },
-        preferred: { type: "string", enum: ["red", "navy"] },
-        fallback: { type: "string", enum: ["red", "navy"] },
+        preferred: { type: "string" },
+        fallback: { type: "string" },
         plan: { type: "string" },
     },
 } as const
