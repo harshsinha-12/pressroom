@@ -149,6 +149,7 @@ export default function PressDesk() {
     const handleReadNote = async () => {
         setReadingBusy(true)
         try {
+            await fetch("/api/session")
             const response = await fetch("/api/interpret", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },

@@ -81,6 +81,10 @@ export default function ChatDesk() {
     const turnCount = turns.length
 
     useEffect(() => {
+        void fetch("/api/session")
+    }, [])
+
+    useEffect(() => {
         if (turnCount === 0) return
         latestTurnRef.current?.scrollIntoView({ block: "start" })
     }, [turnCount])
@@ -97,6 +101,7 @@ export default function ChatDesk() {
         const started = clockMs()
         setBusy(true)
         setDraft("")
+        await fetch("/api/session")
         setTurns((current) => [
             ...current,
             {

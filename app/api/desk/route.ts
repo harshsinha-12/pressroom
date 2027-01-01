@@ -1,4 +1,5 @@
 import { takeModelSlot } from "@/app/_lib/model-budget"
+import { newVisitorId, readVisitorId, withVisitorCookie } from "@/app/_lib/visitor"
 import { orchestrateWithModels, readUseCaseWithModel } from "@/app/_lib/openai/responses"
 import { deskActions } from "@/app/_lib/pressroom/desk-actions"
 import { orchestrateLocally } from "@/app/_lib/pressroom/orchestrate"
@@ -27,10 +28,12 @@ export async function POST(request: Request): Promise<Response> {
 
     const localCase = parseUseCase(text)
     const key = process.env.OPENAI_API_KEY
+    const existingVisitor = readVisitorId(request)
+    const visitorId = existingVisitor ?? newVisitorId()
     let useCase = localCase
     let source: "local" | "model" = "local"
 
-    if (key && (await takeModelSlot())) {
+    if (key && existingVisitor && (await takeModelSlot(visitorId))) {
         try {
             const modelled = await readUseCaseWithModel(text, key)
             if (modelled) {
@@ -50,7 +53,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     const local = orchestrateLocally(input)
     let orchestration = local
-    if (key && source === "model" && (await takeModelSlot())) {
+    if (key && source === "model" && (await takeModelSlot(visitorId))) {
         try {
             orchestration = await orchestrateWithModels(input, local, key)
         } catch {
@@ -58,15 +61,19 @@ export async function POST(request: Request): Promise<Response> {
         }
     }
 
-    return Response.json({
-        source: orchestration.source === "model" || source === "model" ? "model" : "local",
-        useCase,
-        authority: orchestration.authority,
-        plan: orchestration.plan,
-        reports: orchestration.reports,
-        reply: chatReply(useCase.summary, orchestration.plan, orchestration.source === "model" || source === "model"),
-        actions: deskActions(useCase.outcome, orchestration.authority, useCase.originalLabel, useCase.replacementLabel),
-    })
+    return withVisitorCookie(
+        Response.json({
+            source: orchestration.source === "model" || source === "model" ? "model" : "local",
+            useCase,
+            authority: orchestration.authority,
+            plan: orchestration.plan,
+            reports: orchestration.reports,
+            reply: chatReply(useCase.summary, orchestration.plan, orchestration.source === "model" || source === "model"),
+            actions: deskActions(useCase.outcome, orchestration.authority, useCase.originalLabel, useCase.replacementLabel),
+        }),
+        visitorId,
+        !existingVisitor,
+    )
 }
 
 function chatReply(summary: string, plan: string, usedModel: boolean): string {

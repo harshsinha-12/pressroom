@@ -1,4 +1,5 @@
 import { takeModelSlot } from "@/app/_lib/model-budget"
+import { newVisitorId, readVisitorId, withVisitorCookie } from "@/app/_lib/visitor"
 import { orchestrateWithModels } from "@/app/_lib/openai/responses"
 import { orchestrateLocally } from "@/app/_lib/pressroom/orchestrate"
 import type { Colour, TaskSpec } from "@/app/_lib/declarations/pressroom"
@@ -30,13 +31,16 @@ export async function POST(request: Request): Promise<Response> {
     const outcome = readOutcome(body)
     const local = orchestrateLocally({ text, originalColour, replacementColour, outcome })
     const key = process.env.OPENAI_API_KEY
-    if (!key || !(await takeModelSlot())) return Response.json(local)
+    const existingVisitor = readVisitorId(request)
+    const visitorId = existingVisitor ?? newVisitorId()
+    if (!key || !existingVisitor || !(await takeModelSlot(visitorId)))
+        return withVisitorCookie(Response.json(local), visitorId, !existingVisitor)
 
     try {
         const modelled = await orchestrateWithModels({ text, originalColour, replacementColour, outcome }, local, key)
-        return Response.json(modelled)
+        return withVisitorCookie(Response.json(modelled), visitorId, false)
     } catch {
-        return Response.json(local)
+        return withVisitorCookie(Response.json(local), visitorId, false)
     }
 }
 

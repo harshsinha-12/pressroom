@@ -1,4 +1,5 @@
 import { takeModelSlot } from "@/app/_lib/model-budget"
+import { newVisitorId, readVisitorId, withVisitorCookie } from "@/app/_lib/visitor"
 import { readFollowUpsWithModel } from "@/app/_lib/openai/responses"
 import { localFollowUps } from "@/app/_lib/pressroom/follow-ups"
 import { readUseCase } from "@/app/_lib/pressroom/parse-use-case"
@@ -25,13 +26,16 @@ export async function POST(request: Request): Promise<Response> {
 
     const local = localFollowUps(question, useCase)
     const key = process.env.OPENAI_API_KEY
-    if (!key || !(await takeModelSlot())) return Response.json({ source: "local", questions: local })
+    const existingVisitor = readVisitorId(request)
+    const visitorId = existingVisitor ?? newVisitorId()
+    const localResponse = () => withVisitorCookie(Response.json({ source: "local", questions: local }), visitorId, !existingVisitor)
+    if (!key || !existingVisitor || !(await takeModelSlot(visitorId))) return localResponse()
 
     try {
         const modelled = await readFollowUpsWithModel(question, useCase, key)
-        if (modelled) return Response.json({ source: "model", questions: modelled })
+        if (modelled) return withVisitorCookie(Response.json({ source: "model", questions: modelled }), visitorId, false)
     } catch {
-        return Response.json({ source: "local", questions: local })
+        return localResponse()
     }
-    return Response.json({ source: "local", questions: local })
+    return localResponse()
 }
