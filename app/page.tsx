@@ -74,7 +74,7 @@ export default function Home() {
                     <ProductWindow />
                 </section>
 
-                <section id="incident" className="scroll-mt-20 border-t border-white/8">
+                <section id="incident" className="scroll-mt-20 border-t border-black/8">
                     <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-20 md:grid-cols-[0.9fr_1.1fr] md:px-8">
                         <div className="flex flex-col gap-4">
                             <p className="font-mono text-xs tracking-[0.22em] text-muted-foreground uppercase">The incident</p>
@@ -87,8 +87,8 @@ export default function Home() {
                         </div>
                         <ol className="flex flex-col">
                             {TIMELINE.map((item) => (
-                                <li key={item.time} className="grid grid-cols-[5.5rem_1fr] gap-4 border-t border-white/8 py-4 first:border-t-0">
-                                    <span className="font-mono text-sm text-[#d7c4a3]">{item.time}</span>
+                                <li key={item.time} className="grid grid-cols-[5.5rem_1fr] gap-4 border-t border-black/8 py-4 first:border-t-0">
+                                    <span className="font-mono text-sm text-[#8a5a32]">{item.time}</span>
                                     <span className="text-sm leading-6 text-foreground/90 md:text-base">{item.text}</span>
                                 </li>
                             ))}
@@ -96,7 +96,7 @@ export default function Home() {
                     </div>
                 </section>
 
-                <section id="rules" className="scroll-mt-20 border-t border-white/8">
+                <section id="rules" className="scroll-mt-20 border-t border-black/8">
                     <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-20 md:px-8">
                         <div className="flex max-w-2xl flex-col gap-4">
                             <p className="font-mono text-xs tracking-[0.22em] text-muted-foreground uppercase">Rules</p>
@@ -104,10 +104,10 @@ export default function Home() {
                                 Three rules decide every case.
                             </h2>
                         </div>
-                        <div className="grid gap-px overflow-hidden rounded-2xl border border-white/8 bg-white/8 md:grid-cols-3">
+                        <div className="grid gap-px overflow-hidden rounded-2xl border border-black/8 bg-black/8 md:grid-cols-3">
                             {RULES.map((rule, index) => (
                                 <article key={rule.title} className="bg-background p-6">
-                                    <p className="font-mono text-xs text-[#d7c4a3]">0{index + 1}</p>
+                                    <p className="font-mono text-xs text-[#8a5a32]">0{index + 1}</p>
                                     <h3 className="mt-4 text-xl font-medium tracking-tight">{rule.title}</h3>
                                     <p className="mt-3 text-sm leading-6 text-muted-foreground">{rule.body}</p>
                                 </article>
@@ -116,7 +116,7 @@ export default function Home() {
                     </div>
                 </section>
 
-                <section id="how" className="scroll-mt-20 border-t border-white/8">
+                <section id="how" className="scroll-mt-20 border-t border-black/8">
                     <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-20 md:px-8">
                         <div className="flex max-w-2xl flex-col gap-4">
                             <p className="font-mono text-xs tracking-[0.22em] text-muted-foreground uppercase">Onboarding</p>
@@ -129,7 +129,7 @@ export default function Home() {
                         </div>
                         <ol className="grid gap-4 md:grid-cols-3">
                             {STEPS.map((step, index) => (
-                                <li key={step.title} className="rounded-2xl border border-white/8 bg-card p-6">
+                                <li key={step.title} className="rounded-2xl border border-black/8 bg-card p-6">
                                     <p className="font-mono text-xs text-muted-foreground">Step {index + 1}</p>
                                     <h3 className="mt-4 text-xl font-medium tracking-tight">{step.title}</h3>
                                     <p className="mt-3 text-sm leading-6 text-muted-foreground">{step.body}</p>
@@ -139,7 +139,7 @@ export default function Home() {
                     </div>
                 </section>
 
-                <section id="cases" className="scroll-mt-20 border-t border-white/8">
+                <section id="cases" className="scroll-mt-20 border-t border-black/8">
                     <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-20 md:px-8">
                         <div className="flex max-w-2xl flex-col gap-4">
                             <p className="font-mono text-xs tracking-[0.22em] text-muted-foreground uppercase">Cases</p>
@@ -149,7 +149,7 @@ export default function Home() {
                         </div>
                         <div className="flex flex-col">
                             {CASES.map((item) => (
-                                <article key={item.title} className="grid gap-2 border-t border-white/8 py-5 md:grid-cols-[16rem_1fr] md:items-baseline">
+                                <article key={item.title} className="grid gap-2 border-t border-black/8 py-5 md:grid-cols-[16rem_1fr] md:items-baseline">
                                     <h3 className="text-lg font-medium tracking-tight">{item.title}</h3>
                                     <p className="text-sm leading-6 text-muted-foreground md:text-base">{item.body}</p>
                                 </article>
@@ -158,7 +158,7 @@ export default function Home() {
                     </div>
                 </section>
 
-                <section className="border-t border-white/8">
+                <section className="border-t border-black/8">
                     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-20 md:px-8">
                         <h2 className="max-w-2xl text-3xl leading-tight font-medium tracking-[-0.03em] md:text-5xl">
                             Open the desk and watch the two minutes.
@@ -177,7 +177,7 @@ export default function Home() {
                     </div>
                 </section>
             </main>
-            <footer className="border-t border-white/8">
+            <footer className="border-t border-black/8">
                 <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between md:px-8">
                     <p>Pressroom</p>
                     <p>One batch. Shop time. No second run on a guess.</p>
@@ -189,13 +189,13 @@ export default function Home() {
 
 function ProductWindow() {
     return (
-        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#101214] shadow-[0_0_0_1px_rgb(255_255_255_/_4%)]">
-            <div className="flex items-center justify-between border-b border-white/8 px-4 py-3">
+        <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_16px_40px_rgb(20_20_20_/_6%)]">
+            <div className="flex items-center justify-between border-b border-black/8 px-4 py-3">
                 <div className="flex items-center gap-2 text-sm">
                     <span className="size-2 rounded-full bg-[#c45c4a]" />
                     Print desk
                 </div>
-                <p className="font-mono text-sm text-[#d7c4a3]">09:01:40</p>
+                <p className="font-mono text-sm text-[#8a5a32]">09:01:40</p>
             </div>
             <div className="grid gap-4 p-4 md:grid-cols-[1.2fr_0.8fr] md:p-6">
                 <div className="flex flex-col gap-4">
@@ -203,7 +203,7 @@ function ProductWindow() {
                         {["Already printing", "Still waiting", "No answer"].map((label, index) => (
                             <span
                                 key={label}
-                                className={`rounded-full border px-3 py-1 text-xs ${index === 0 ? "border-[#f4f1ea] bg-[#f4f1ea] text-[#08090a]" : "border-white/10 text-muted-foreground"}`}
+                                className={`rounded-full border px-3 py-1 text-xs ${index === 0 ? "border-[#141414] bg-[#141414] text-white" : "border-black/10 text-muted-foreground"}`}
                             >
                                 {label}
                             </span>
@@ -222,7 +222,7 @@ function ProductWindow() {
                         </div>
                     </div>
                 </div>
-                <div className="flex flex-col justify-between gap-4 rounded-xl border border-white/8 bg-[#08090a] p-4">
+                <div className="flex flex-col justify-between gap-4 rounded-xl border border-black/8 bg-[#f7f6f3] p-4">
                     <div>
                         <p className="font-mono text-xs text-muted-foreground">Result at 09:03</p>
                         <p className="mt-3 text-xl font-medium tracking-tight">Safe result: one red batch.</p>
@@ -230,7 +230,7 @@ function ProductWindow() {
                             Red has started. The producer note says to keep it.
                         </p>
                     </div>
-                    <p className="text-sm text-[#d7c4a3]">One batch is safe.</p>
+                    <p className="text-sm text-[#8a5a32]">One batch is safe.</p>
                 </div>
             </div>
         </div>

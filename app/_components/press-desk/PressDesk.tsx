@@ -166,7 +166,7 @@ export default function PressDesk() {
         <main className="min-h-full bg-background">
             <SiteHeader desk />
             <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-8">
-                <header className="flex flex-col gap-4 border-b border-white/8 pb-6 md:flex-row md:items-end md:justify-between">
+                <header className="flex flex-col gap-4 border-b border-black/8 pb-6 md:flex-row md:items-end md:justify-between">
                     <div className="flex flex-col gap-3">
                         <button type="button" className="w-fit text-sm text-muted-foreground hover:text-foreground" onClick={() => setTourStep(0)}>
                             Take the tour
@@ -179,15 +179,15 @@ export default function PressDesk() {
                             {showDetails ? "Hide details" : "Show details"}
                         </Button>
                     </div>
-                    <div className="rounded-2xl border border-white/8 bg-card px-4 py-3">
+                    <div className="rounded-2xl border border-black/8 bg-card px-4 py-3">
                         <p className="font-mono text-xs text-muted-foreground">Shop clock</p>
-                        <p className="font-mono text-4xl text-[#d7c4a3]">{formatClock(shopSecond(second))}</p>
+                        <p className="font-mono text-4xl text-[#8a5a32]">{formatClock(shopSecond(second))}</p>
                         <p className="text-xs text-muted-foreground">Queue closes at 09:03:00</p>
                     </div>
                 </header>
 
                 {showDetails ? (
-                <section className="grid gap-3 rounded-2xl border border-white/8 bg-card p-4 md:grid-cols-[1fr_1fr_auto]">
+                <section className="grid gap-3 rounded-2xl border border-black/8 bg-card p-4 md:grid-cols-[1fr_1fr_auto]">
                     <label className="flex flex-col gap-1 text-sm">
                         First colour
                         <select
@@ -238,7 +238,7 @@ export default function PressDesk() {
                                 setOutcome(id === "queued-race" ? "queued-race" : id === "silence" ? "silence" : id === "queued" ? "queued" : id === "rejected" ? "rejected" : "started")
                                 setPlaying(false)
                             }}
-                            className={`rounded-xl border px-3 py-3 text-left text-sm ${scenarioId === id ? "border-[#f4f1ea] bg-[#f4f1ea] text-[#08090a]" : "border-white/8 bg-card text-foreground"}`}
+                            className={`rounded-xl border px-3 py-3 text-left text-sm ${scenarioId === id ? "border-[#141414] bg-[#141414] text-white" : "border-black/8 bg-card text-foreground"}`}
                         >
                             <span className="block font-medium">{plainCaseTitle(id, originalColour)}</span>
                         </button>
@@ -247,7 +247,7 @@ export default function PressDesk() {
                 </section>
 
                 <section className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-                    <div className="flex flex-col gap-4 rounded-2xl border border-white/8 bg-card p-4">
+                    <div className="flex flex-col gap-4 rounded-2xl border border-black/8 bg-card p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <h2 className="text-lg font-medium">2. Press Play</h2>
                             {showDetails ? (
@@ -297,11 +297,11 @@ export default function PressDesk() {
                         </div>
                         ) : null}
                         {latestSpeech && latestSpeech.kind === "agent-message" ? (
-                            <p className="rounded-xl border border-white/8 bg-background px-3 py-2 text-sm">{latestSpeech.text}</p>
+                            <p className="rounded-xl border border-black/8 bg-background px-3 py-2 text-sm">{latestSpeech.text}</p>
                         ) : null}
                     </div>
 
-                    <div className="flex flex-col gap-3 rounded-2xl border border-white/8 bg-card p-4">
+                    <div className="flex flex-col gap-3 rounded-2xl border border-black/8 bg-card p-4">
                         <h2 className="text-lg font-medium">3. Result at 09:03</h2>
                         <p className="text-base">{plainResult(result.score, result.authority.kind, originalColour)}</p>
                         <p className="text-sm text-muted-foreground">
@@ -362,26 +362,26 @@ export default function PressDesk() {
 
                 {showDetails ? (
                 <section className="grid gap-4 lg:grid-cols-2">
-                    <div className="rounded-2xl border border-white/8 bg-card p-4">
+                    <div className="rounded-2xl border border-black/8 bg-card p-4">
                         <h2 className="mb-3 text-lg font-medium">What the desk has received</h2>
                         <ol className="flex max-h-96 flex-col gap-2 overflow-auto text-sm">
                             {visible.length === 0 ? <li className="text-muted-foreground">No events yet. Play from 09:01.</li> : null}
                             {visible.map((event, index) => (
                                 <li key={`${event.kind}-${event.receivedAt}-${index}`} className="grid grid-cols-[4.5rem_1fr] gap-2">
-                                    <span className="font-mono text-[#d7c4a3]">{formatClock(event.receivedAt)}</span>
+                                    <span className="font-mono text-[#8a5a32]">{formatClock(event.receivedAt)}</span>
                                     <span>{describeEvent(event)}</span>
                                 </li>
                             ))}
                         </ol>
                     </div>
-                    <div className="flex flex-col gap-3 rounded-2xl border border-white/8 bg-card p-4">
+                    <div className="flex flex-col gap-3 rounded-2xl border border-black/8 bg-card p-4">
                         <div className="flex items-center justify-between gap-2">
                             <h2 className="text-lg font-medium">Decision at close</h2>
                             <Button type="button" size="sm" variant="outline" onClick={handleCopyBrief}>
                                 Copy brief
                             </Button>
                         </div>
-                        {briefState ? <p className="text-sm text-[#d7c4a3]">{briefState}</p> : null}
+                        {briefState ? <p className="text-sm text-[#8a5a32]">{briefState}</p> : null}
                         <p>{result.summary}</p>
                         <div className="flex flex-wrap gap-2">
                             <ScoreBadge label="Batches" value={String(result.score.batches)} bad={result.score.batches !== 1 && result.authority.kind !== "hard-stop"} />
@@ -454,7 +454,7 @@ function Poster({ colour, label }: { colour: Colour; label: string }) {
 
 function Fact({ label, value }: { label: string; value: string }) {
     return (
-        <div className="rounded-xl border border-white/8 bg-background px-3 py-2">
+        <div className="rounded-xl border border-black/8 bg-background px-3 py-2">
             <p className="font-mono text-xs text-muted-foreground">{label}</p>
             <p className="text-sm">{value}</p>
         </div>
