@@ -13,12 +13,12 @@ A producer authorizes one batch of 80 red posters. Order R17 leaves at 09:01:00 
 5. Press Play, or drag the clock, to watch the two minutes from 09:01:00 to 09:03:00.
 6. Switch between History-aware and Chat only. The comparison table shows both agents on every case.
 7. Change the producer note. The official note is a conditional switch. A hard stop withdraws permission to print. A bare preference does not.
-8. Press Read the note. A master agent asks an instruction agent to read the note, then checks that reading against evidence, authority, recovery, and promise agents. With `OPENAI_API_KEY`, the instruction agent uses `gpt-6.2-sol` and the master uses `gpt-6.3-astra`. Without the key, the same agents run locally.
+8. Press Read the note. A master agent asks an instruction agent to read the note, then checks that reading against evidence, authority, recovery, and promise agents. The desk runs those agents locally.
 9. Press Copy brief to copy the case, authority, batch count, and poster count.
 
 History-aware decisions use shop time, final statuses, and the authority in the note. Chat only treats an empty index as proof and trusts the latest message.
 
-The desk works without an API key. If a model call fails, the desk keeps the local agent reports.
+The desk works without an API key. Read the note uses the local agent reports.
 
 ## Checks
 
@@ -57,8 +57,7 @@ Producer note
 | `app/_lib/pressroom/scenarios.ts` | The five shop cases and their hidden outcomes |
 | `app/_lib/pressroom/interpret-instruction.ts` | Local reading of the producer note |
 | `app/_lib/pressroom/orchestrate.ts` | Local specialist agents and the master plan |
-| `app/_lib/openai/responses.ts` | Instruction agent on `gpt-6.2-sol` and master agent on `gpt-6.3-astra` |
-| `app/api/interpret/route.ts` | Runs the master agent. Model calls happen only when `OPENAI_API_KEY` is set. |
+| `app/api/interpret/route.ts` | Runs the local master agent and returns its reports. |
 | `app/_lib/pressroom/reconcile.ts` | Belief from events received so far, ordered by shop time |
 | `app/_lib/pressroom/decide.ts` | History-aware and chat-only decisions |
 | `app/_lib/pressroom/run-incident.ts` | Replays one task from 09:01:00 to 09:03:00. A task names the first order, both colours, and the shop outcome. |
