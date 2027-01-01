@@ -5,24 +5,16 @@ import { Button } from "@/components/ui/button"
 
 export const TOUR_STEPS = [
     {
-        title: "Choose what happened",
-        body: "Pick one shop result below, such as the press already running or the shop staying silent.",
+        title: "Describe the job",
+        body: "Type a use case, or pick an example. Luna reads the job. Terra writes the plan.",
     },
     {
-        title: "Press Play",
-        body: "The clock moves from 09:01 to 09:03. Watch the poster cards change as shop messages arrive.",
+        title: "Watch the desk build",
+        body: "The job card, shop cards, and shop messages appear from that answer. This is the AI doing the work, not a silent timer.",
     },
     {
-        title: "Read the result",
-        body: "It settles at 09:03. One batch is safe. Two batches means a second order was placed too soon.",
-    },
-    {
-        title: "Open the details if you want",
-        body: "Show details reveals the shop messages, the producer note, and the two agents.",
-    },
-    {
-        title: "See where AI is called",
-        body: "Under the hood shows the path. Luna and Terra run only after Read the note. The clock and the shop decision stay local.",
+        title: "Use the action bar",
+        body: "The recommended action keeps one batch. A second order is the unsafe move.",
     },
 ] as const
 

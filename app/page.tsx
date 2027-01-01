@@ -57,7 +57,7 @@ export default function Home() {
                             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
                                 <li>One batch</li>
                                 <li>Shop time, not arrival time</li>
-                                <li>AI only when you read the note</li>
+                                <li>Type a job. The desk builds itself.</li>
                             </ul>
                         </div>
                     </div>
@@ -132,7 +132,7 @@ export default function Home() {
                     <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8 md:py-28">
                         <Reveal>
                             <SectionHeading title="How a note becomes a decision.">
-                                Read the note uses two models when the OpenAI key is set. Luna reads the note. Terra writes the master plan. The shop decision itself stays in the local rules.
+                                You type a use case. Luna reads it. Terra writes the plan. The desk then builds the job card, shop cards, and action bar from that answer.
                             </SectionHeading>
                         </Reveal>
                         <Reveal className="mt-12">

@@ -6,12 +6,12 @@ Pressroom is a decision desk for one-run jobs. The festival posters are the samp
 
 1. Install dependencies with `npm install`.
 2. Start the desk with `npm run dev`.
-3. Open the local URL printed by the dev server. The landing page scrolls through the incident, the rules, the three desk steps, and the five shop cases. Start the tour, or open the desk directly.
-4. On the desk, choose a shop case, or set a general task: first colour and shop outcome. The same rules run when navy was ordered first. Take the tour again from the desk header.
-5. Press Play, or drag the clock, to watch the two minutes from 09:01:00 to 09:03:00. Space plays or pauses, N jumps to the next shop event, and R replays from 09:01. Clicks make a short sound. Use the speaker button in the header to mute them.
+3. Open the local URL printed by the dev server. The landing page scrolls through the incident, the rules, the desk steps, and the five shop cases. Start the tour, or open the desk directly.
+4. On the desk, describe a job in chat, or pick an example. Luna reads the use case. Terra writes the plan. The job card, shop cards, and action bar appear from that answer.
+5. Pick an action on the bar. The recommended action keeps one batch. The timed clock replay is still at `/desk/replay`. Clicks make a short sound. Use the speaker button in the header to mute them.
 6. Switch between History-aware and Chat only. The comparison table shows both agents on every case.
 7. Change the producer note. The official note is a conditional switch. A hard stop withdraws permission to print. A bare preference does not.
-8. Press Read the note. Luna reads the note. Local checks cover evidence, authority, recovery, and promise. Terra writes the master plan. Without `OPENAI_API_KEY`, the same steps run locally.
+8. Send the use case. Luna reads the job. Local checks cover evidence, authority, recovery, and promise. Terra writes the master plan. Without `OPENAI_API_KEY`, the same steps run locally.
 9. Press Copy brief to copy the case, authority, batch count, and poster count.
 
 History-aware decisions use shop time, final statuses, and the authority in the note. Chat only treats an empty index as proof and trusts the latest message.

@@ -1,6 +1,7 @@
 import { MASTER_MODEL, OPENAI_RESPONSES_URL, SPECIALIST_MODEL } from "../configs/models"
 import type { Authority, Colour } from "../declarations/pressroom"
 import type { AgentReport, OrchestrateInput, Orchestration } from "../pressroom/orchestrate"
+import { readUseCase, type UseCase } from "../pressroom/parse-use-case"
 
 const AUTHORITY_SCHEMA = {
     type: "object",
@@ -11,6 +12,22 @@ const AUTHORITY_SCHEMA = {
         preferred: { type: "string" },
         fallback: { type: "string" },
         finding: { type: "string" },
+    },
+} as const
+
+const USE_CASE_SCHEMA = {
+    type: "object",
+    additionalProperties: false,
+    required: ["jobName", "quantity", "unit", "originalLabel", "replacementLabel", "note", "outcome", "summary"],
+    properties: {
+        jobName: { type: "string" },
+        quantity: { type: "number" },
+        unit: { type: "string" },
+        originalLabel: { type: "string" },
+        replacementLabel: { type: "string" },
+        note: { type: "string" },
+        outcome: { type: "string", enum: ["started", "queued", "queued-race", "rejected", "silence"] },
+        summary: { type: "string" },
     },
 } as const
 
@@ -25,6 +42,19 @@ const MASTER_SCHEMA = {
         plan: { type: "string" },
     },
 } as const
+
+export async function readUseCaseWithModel(text: string, key: string): Promise<UseCase | null> {
+    const parsed = await askModel({
+        key,
+        model: SPECIALIST_MODEL,
+        schemaName: "use_case",
+        schema: USE_CASE_SCHEMA,
+        instructions:
+            "Read the user's job. Extract the job name, quantity, unit, first option, replacement option, the producer note, and the shop outcome. outcome is started if the first run is printing, queued if it is waiting, queued-race if a cancel lost the race, rejected if it never entered the queue, and silence if the shop never answered. If the shop outcome is missing, use started. note is the producer instruction. summary is one plain sentence.",
+        input: text,
+    })
+    return readUseCase(parsed)
+}
 
 export async function orchestrateWithModels(input: OrchestrateInput, local: Orchestration, key: string): Promise<Orchestration> {
     const instruction = await askModel({

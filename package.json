@@ -7,7 +7,7 @@
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test __tests__/pressroom/run-incident.test.ts __tests__/pressroom/orchestrate.test.ts"
+    "test": "tsx --test __tests__/pressroom/run-incident.test.ts __tests__/pressroom/orchestrate.test.ts __tests__/pressroom/parse-use-case.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
