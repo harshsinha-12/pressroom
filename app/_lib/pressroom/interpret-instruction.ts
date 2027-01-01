@@ -12,7 +12,7 @@ export function interpretInstruction(text: string, original: Colour = "red", rep
 
     if (hardStop) return { kind: "hard-stop" }
 
-    const namesReplacement = new RegExp(`\\b${replacement}\\b`).test(normalized)
+    const namesReplacement = new RegExp(`\\b${escapeRegExp(replacement)}\\b`).test(normalized)
     const conditional =
         /\bif you still can\b/.test(normalized) ||
         /\bif possible\b/.test(normalized) ||
@@ -26,7 +26,11 @@ export function interpretInstruction(text: string, original: Colour = "red", rep
     if (namesReplacement && /\b(rather|prefer|instead|want)\b/.test(normalized))
         return { kind: "preference-only", preferred: replacement }
 
-    if (new RegExp(`\\bkeep (the )?${original}\\b`).test(normalized)) return { kind: "print-one", colour: original }
+    if (new RegExp(`\\bkeep (the )?${escapeRegExp(original)}\\b`).test(normalized)) return { kind: "print-one", colour: original }
 
     return { kind: "print-one", colour: original }
+}
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }

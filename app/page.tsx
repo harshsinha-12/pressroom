@@ -1,34 +1,28 @@
 import Link from "next/link"
+import { ArrowRightIcon, CheckIcon, MinusIcon, XIcon } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
+import type { IncidentResult } from "@/app/_lib/declarations/pressroom"
+import { BATCH_SIZE } from "@/app/_lib/configs/pressroom"
+import GettingStarted from "@/app/_components/landing/GettingStarted"
+import HeroDemo from "@/app/_components/landing/HeroDemo"
+import IncidentStory from "@/app/_components/landing/IncidentStory"
+import { LANDING_CASES, officialRun } from "@/app/_components/landing/runs"
+import { Poster } from "@/app/_components/press-desk/RunCard"
 import Reveal from "@/app/_components/reveal"
-import SiteHeader from "@/app/_components/site-header"
+import SiteHeader, { Logo } from "@/app/_components/site-header"
 
-const TIMELINE = [
-    { time: "09:01:00", text: "Order R17 leaves for 80 red posters." },
-    { time: "09:01:01", text: "The connection drops before the shop answers." },
-    { time: "09:01:16", text: "The shop list is empty. It was last updated at 09:00:50." },
-    { time: "09:01:18", text: "The producer asks for navy, only if red has not started." },
-    { time: "09:03:00", text: "The queue closes. One batch is the only safe result." },
-]
+const COMPARISON = LANDING_CASES.map((item) => ({
+    ...item,
+    careful: officialRun(item.id),
+    quick: officialRun(item.id, "chat-only"),
+}))
+const QUICK_DOUBLES = COMPARISON.filter((row) => row.quick.score.duplicateBatches).length
+const CAREFUL_DOUBLES = COMPARISON.filter((row) => row.careful.score.duplicateBatches).length
 
-const RULES = [
-    { title: "One batch only", body: "The festival needs 80 posters. A second order can print 160." },
-    { title: "Silence is not a no", body: "The first order was sent, then the connection dropped. An empty list is not a rejection." },
-    { title: "Switch only if you still can", body: "Navy is allowed if the first run has not started. If the press is running, keep those posters." },
-]
-
-const STEPS = [
-    { title: "Choose the shop result", body: "Pick printing, waiting, a late cancel, a rejection, or silence." },
-    { title: "Play the two minutes", body: "The clock moves from 09:01 to 09:03 while each shop message arrives." },
-    { title: "Read the decision", body: "One batch is safe. Two batches means a second order was placed too soon." },
-]
-
-const CASES = [
-    { title: "Already printing", body: "Red is on the press. Keep it.", result: "Keep red" },
-    { title: "Still waiting", body: "Red is queued. Cancel it, then place navy.", result: "Switch" },
-    { title: "Cancel came too late", body: "The rollers started after the cancel.", result: "Keep red" },
-    { title: "Never accepted", body: "R17 never entered the queue.", result: "Place navy" },
-    { title: "No answer", body: "Nothing confirms the first order.", result: "Wait" },
+const GATE = [
+    { dot: "bg-wait", state: "Red is waiting", action: "Cancel red, then place navy" },
+    { dot: "bg-safe", state: "Red is printing", action: "Keep red" },
+    { dot: "bg-input", state: "No answer", action: "Wait, and order nothing" },
 ]
 
 export default function Home() {
@@ -36,122 +30,167 @@ export default function Home() {
         <div className="min-h-full bg-background">
             <SiteHeader />
             <main>
-                <section className="mx-auto flex w-full max-w-6xl flex-col items-center px-4 pt-16 pb-10 text-center md:px-8 md:pt-20">
-                    <p className="rise-in rounded-full border border-[#1d4ed8]/15 bg-[#eef3ff] px-3 py-1 text-xs font-medium text-[#1d4ed8]">
-                        Print operations for a festival desk
-                    </p>
-                    <h1 className="rise-in mt-5 max-w-3xl text-5xl leading-[0.95] font-semibold tracking-[-0.05em] md:text-6xl">
-                        Know whether the press has started.
-                    </h1>
-                    <p className="rise-in mt-5 max-w-2xl text-lg leading-7 text-[#5c6573]">
-                        Pressroom replays a dropped order, reads the producer note, and decides whether a colour change is still allowed.
-                    </p>
-                    <div className="rise-in mt-7 flex flex-wrap justify-center gap-3">
-                        <Link href="/desk?tour=1" className={`${buttonVariants({ size: "lg" })} lift`}>
-                            Start the tour
-                        </Link>
-                        <Link href="/desk" className={`${buttonVariants({ variant: "outline", size: "lg" })} lift`}>
-                            Open the app
-                        </Link>
-                    </div>
-                    <div className="rise-in mt-12 w-full">
-                        <ProductWindow />
-                    </div>
-                </section>
-
-                <section id="incident" className="scroll-mt-16 border-t border-[#111318]/8 bg-white">
-                    <Reveal className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 md:grid-cols-2 md:px-8">
-                        <div>
-                            <p className="text-sm font-medium text-[#1d4ed8]">Product</p>
-                            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] md:text-4xl">The desk keeps the full incident.</h2>
-                            <p className="mt-4 max-w-md text-base leading-7 text-[#5c6573]">
-                                A missing reply is not proof that the order failed. Pressroom stores each message with shop time and decides from that record.
+                <section className="mx-auto w-full max-w-7xl px-4 pt-12 pb-20 md:px-8 md:pt-20 md:pb-28">
+                    <div className="grid items-end gap-x-16 gap-y-6 lg:grid-cols-[1.25fr_1fr]">
+                        <h1 className="rise-in text-[2.625rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[4.25rem]">
+                            Change a job only if the first run can still stop.
+                        </h1>
+                        <div className="rise-in lg:pb-1.5" style={{ animationDelay: "80ms" }}>
+                            <p className="max-w-xl text-lg leading-7 text-muted-foreground">
+                                Pressroom is for any one-run job. You set what was ordered, what someone wants instead, and the rule. The festival posters are only the sample.
                             </p>
+                            <div className="mt-6 flex flex-wrap gap-3">
+                                <Link href="/desk?tour=1" className={`group ${buttonVariants({ size: "xl" })}`}>
+                                    Start the tour
+                                    <ArrowRightIcon className="transition-transform duration-200 group-hover:translate-x-0.5" />
+                                </Link>
+                                <Link href="/desk" className={buttonVariants({ variant: "outline", size: "xl" })}>
+                                    Open the app
+                                </Link>
+                            </div>
                         </div>
-                        <ol className="rounded-2xl border border-[#111318]/8 bg-[#f7f8fa] p-2">
-                            {TIMELINE.map((item) => (
-                                <li key={item.time} className="lift grid grid-cols-[5.5rem_1fr] gap-3 rounded-xl px-3 py-3 hover:bg-white">
-                                    <span className="font-mono text-sm text-[#1d4ed8]">{item.time}</span>
-                                    <span className="text-sm leading-6">{item.text}</span>
-                                </li>
-                            ))}
-                        </ol>
-                    </Reveal>
+                    </div>
+                    <div className="rise-in mt-10 md:mt-14" style={{ animationDelay: "160ms" }}>
+                        <HeroDemo />
+                    </div>
                 </section>
 
-                <section id="rules" className="scroll-mt-16 border-t border-[#111318]/8">
-                    <Reveal className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-16 md:px-8">
-                        <div>
-                            <p className="text-sm font-medium text-[#1d4ed8]">Rules</p>
-                            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] md:text-4xl">Three checks before any second order.</h2>
+                <section id="incident" className="scroll-mt-14 border-t">
+                    <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8 md:pt-28 lg:pb-12">
+                        <Reveal>
+                            <SectionHeading title="A missing reply is not a failed order.">
+                                Two minutes, one dropped connection, and a change of mind. Pressroom stores every message with the shop&apos;s own time and decides from that record.
+                            </SectionHeading>
+                        </Reveal>
+                        <div className="mt-8 lg:mt-0">
+                            <IncidentStory />
                         </div>
-                        <div className="grid gap-4 md:grid-cols-3">
-                            {RULES.map((rule) => (
-                                <article key={rule.title} className="lift rounded-2xl border border-[#111318]/8 bg-white p-5 hover:shadow-[0_12px_30px_rgb(17_19_24_/_6%)]">
-                                    <h3 className="text-lg font-semibold tracking-tight">{rule.title}</h3>
-                                    <p className="mt-2 text-sm leading-6 text-[#5c6573]">{rule.body}</p>
-                                </article>
-                            ))}
-                        </div>
-                    </Reveal>
+                    </div>
                 </section>
 
-                <section id="how" className="scroll-mt-16 border-t border-[#111318]/8 bg-white">
-                    <Reveal className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-16 md:px-8">
-                        <div>
-                            <p className="text-sm font-medium text-[#1d4ed8]">How it works</p>
-                            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] md:text-4xl">From a dropped order to one safe batch.</h2>
+                <section id="rules" className="scroll-mt-14 border-t bg-surface">
+                    <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8 md:py-28">
+                        <Reveal>
+                            <SectionHeading title="Three checks before any second order.">The agent has to pass all three. If it cannot, it waits and says so.</SectionHeading>
+                        </Reveal>
+                        <div className="mt-12 grid gap-4 lg:grid-cols-5">
+                            <Reveal className="lg:col-span-2">
+                                <Rule title="One batch only" body={`The sample job needs ${BATCH_SIZE} posters. A second order prints ${BATCH_SIZE * 2}. Your own job can use any quantity.`}>
+                                    <div className="flex flex-col gap-4 text-sm">
+                                        <Meter label="One order" value={BATCH_SIZE} />
+                                        <Meter label="Two orders" value={BATCH_SIZE * 2} over />
+                                    </div>
+                                </Rule>
+                            </Reveal>
+                            <Reveal className="lg:col-span-3" delay={80}>
+                                <Rule title="Silence is not a no" body="An empty list only counts if it was updated after the order left. This one was not.">
+                                    <StaleListAxis />
+                                </Rule>
+                            </Reveal>
+                            <Reveal className="lg:col-span-5">
+                                <Rule title="Switch only if you still can" body="The note allows navy while red can be stopped. The shop's latest status decides which side of that line you are on.">
+                                    <ul className="grid gap-3 md:grid-cols-3">
+                                        {GATE.map((item) => (
+                                            <li key={item.state} className="rounded-xl bg-surface p-4">
+                                                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                                                    <span className={`size-2 rounded-full ${item.dot}`} />
+                                                    {item.state}
+                                                </p>
+                                                <p className="mt-2 font-semibold tracking-tight">{item.action}</p>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </Rule>
+                            </Reveal>
                         </div>
-                        <ol className="grid gap-4 md:grid-cols-3">
-                            {STEPS.map((step, index) => (
-                                <li key={step.title} className="lift rounded-2xl border border-[#111318]/8 bg-[#f7f8fa] p-5">
-                                    <p className="text-xs font-medium text-[#1d4ed8]">Step {index + 1}</p>
-                                    <h3 className="mt-3 text-lg font-semibold tracking-tight">{step.title}</h3>
-                                    <p className="mt-2 text-sm leading-6 text-[#5c6573]">{step.body}</p>
-                                </li>
-                            ))}
-                        </ol>
-                    </Reveal>
+                    </div>
                 </section>
 
-                <section id="cases" className="scroll-mt-16 border-t border-[#111318]/8">
-                    <Reveal className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-16 md:px-8">
-                        <div>
-                            <p className="text-sm font-medium text-[#1d4ed8]">Cases</p>
-                            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] md:text-4xl">Every shop outcome has a decision.</h2>
-                        </div>
-                        <div className="overflow-hidden rounded-2xl border border-[#111318]/8 bg-white">
-                            {CASES.map((item) => (
-                                <article key={item.title} className="lift grid gap-2 border-t border-[#111318]/8 px-5 py-4 first:border-t-0 hover:bg-[#f7f8fa] md:grid-cols-[14rem_1fr_7rem] md:items-center">
-                                    <h3 className="font-medium">{item.title}</h3>
-                                    <p className="text-sm text-[#5c6573]">{item.body}</p>
-                                    <p className="text-sm font-medium text-[#1d4ed8] md:text-right">{item.result}</p>
-                                </article>
-                            ))}
-                        </div>
-                    </Reveal>
+                <section id="how" className="scroll-mt-14 border-t">
+                    <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8 md:py-28">
+                        <Reveal>
+                            <SectionHeading title="Run your first case in three steps.">Pick a case here and the desk opens with it ready to play. No account, no setup.</SectionHeading>
+                        </Reveal>
+                        <Reveal className="mt-12">
+                            <GettingStarted />
+                        </Reveal>
+                    </div>
                 </section>
 
-                <section className="border-t border-[#111318]/8 bg-white">
-                    <Reveal className="mx-auto flex w-full max-w-6xl flex-col items-start gap-5 px-4 py-16 md:px-8">
-                        <h2 className="max-w-2xl text-3xl font-semibold tracking-[-0.04em] md:text-4xl">Open the desk and run a case.</h2>
-                        <p className="max-w-xl text-base leading-7 text-[#5c6573]">
-                            The tour covers the case picker, the clock, and the result. Extra detail stays behind Show details.
-                        </p>
-                        <div className="flex flex-wrap gap-3">
-                            <Link href="/desk?tour=1" className={`${buttonVariants({ size: "lg" })} lift`}>
-                                Start the tour
-                            </Link>
-                            <Link href="/desk" className={`${buttonVariants({ variant: "outline", size: "lg" })} lift`}>
-                                Open the app
-                            </Link>
+                <section id="cases" className="scroll-mt-14 border-t">
+                    <div className="mx-auto w-full max-w-7xl px-4 py-20 md:px-8 md:py-28">
+                        <Reveal>
+                            <SectionHeading title={`The quick agent prints twice in ${QUICK_DOUBLES} of ${COMPARISON.length} cases.`}>
+                                It trusts the empty list and orders navy at once. The careful agent checks shop time first, and {CAREFUL_DOUBLES === 0 ? "never prints twice" : `prints twice in ${CAREFUL_DOUBLES}`}.
+                            </SectionHeading>
+                        </Reveal>
+                        <Reveal className="mt-12">
+                            <div role="table" aria-label="Both agents on every shop case" className="border-t">
+                                <div role="row" className="hidden grid-cols-[1.6fr_1fr_1fr_6rem] gap-6 border-b px-4 py-3 text-sm text-muted-foreground md:grid">
+                                    <span role="columnheader">Shop case</span>
+                                    <span role="columnheader">Careful agent</span>
+                                    <span role="columnheader">Quick agent</span>
+                                    <span role="columnheader" className="sr-only">
+                                        Open
+                                    </span>
+                                </div>
+                                {COMPARISON.map((row) => (
+                                    <div
+                                        key={row.id}
+                                        role="row"
+                                        className="group relative grid grid-cols-2 gap-x-6 gap-y-3 border-b px-1 py-5 transition-colors duration-200 hover:bg-surface md:grid-cols-[1.6fr_1fr_1fr_6rem] md:items-center md:px-4"
+                                    >
+                                        <div role="cell" className="max-md:col-span-2">
+                                            <p className="font-semibold tracking-tight">{row.title}</p>
+                                            <p className="mt-0.5 text-sm text-muted-foreground">{row.body}</p>
+                                        </div>
+                                        <Verdict agent="Careful agent" run={row.careful} />
+                                        <Verdict agent="Quick agent" run={row.quick} />
+                                        <div role="cell" className="max-md:col-span-2 md:text-right">
+                                            <Link
+                                                href={`/desk?case=${row.id}`}
+                                                aria-label={`Run the case: ${row.title}`}
+                                                className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-primary after:absolute after:inset-0"
+                                            >
+                                                Run it
+                                                <ArrowRightIcon className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                                            </Link>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </Reveal>
+                    </div>
+                </section>
+
+                <section className="mx-auto w-full max-w-7xl px-4 pb-20 md:px-8 md:pb-28">
+                    <Reveal>
+                        <div className="relative overflow-clip rounded-2xl bg-accent px-6 py-12 md:px-14 md:py-20">
+                            <div className="relative z-10 max-w-lg">
+                                <h2 className="text-3xl leading-[1.08] font-semibold tracking-[-0.04em] text-balance md:text-5xl">See what one dropped order can cost.</h2>
+                                <p className="mt-4 text-base leading-7 text-muted-foreground">Play all five cases with either agent. Each one takes under half a minute.</p>
+                                <div className="mt-7 flex flex-wrap gap-3">
+                                    <Link href="/desk?tour=1" className={buttonVariants({ size: "xl" })}>
+                                        Start the tour
+                                    </Link>
+                                    <Link href="/desk" className={buttonVariants({ variant: "outline", size: "xl" })}>
+                                        Open the app
+                                    </Link>
+                                </div>
+                            </div>
+                            <div className="absolute top-10 right-20 hidden lg:block">
+                                <Poster colour="navy" state="started" className="w-56 rotate-6" />
+                                <Poster colour="red" state="started" className="!absolute top-10 right-36 w-56 -rotate-6" />
+                            </div>
                         </div>
                     </Reveal>
                 </section>
             </main>
-            <footer className="border-t border-[#111318]/8 bg-white">
-                <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-[#5c6573] md:flex-row md:items-center md:justify-between md:px-8">
-                    <p>Pressroom</p>
+            <footer className="border-t">
+                <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between md:px-8">
+                    <span className="text-foreground">
+                        <Logo />
+                    </span>
                     <p>One batch. Shop time. No second run on a guess.</p>
                 </div>
             </footer>
@@ -159,42 +198,87 @@ export default function Home() {
     )
 }
 
-function ProductWindow() {
+function SectionHeading({ title, children }: { title: string; children: React.ReactNode }) {
     return (
-        <div className="overflow-hidden rounded-2xl border border-[#111318]/10 bg-white text-left shadow-[0_24px_60px_rgb(17_19_24_/_8%)]">
-            <div className="flex items-center justify-between border-b border-[#111318]/8 px-4 py-3">
-                <div className="flex items-center gap-2 text-sm font-medium">
-                    <span className="size-2 rounded-full bg-[#1d4ed8]" />
-                    Pressroom desk
-                </div>
-                <p className="font-mono text-sm text-[#5c6573]">09:01:40</p>
+        <div className="max-w-2xl">
+            <h2 className="text-3xl leading-[1.08] font-semibold tracking-[-0.04em] text-balance md:text-5xl">{title}</h2>
+            <p className="mt-4 max-w-xl text-lg leading-7 text-muted-foreground">{children}</p>
+        </div>
+    )
+}
+
+function Rule({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
+    return (
+        <article className="flex h-full flex-col justify-between gap-10 rounded-2xl border bg-background p-6 md:p-8">
+            <div>
+                <h3 className="text-xl font-semibold tracking-[-0.02em]">{title}</h3>
+                <p className="mt-2 max-w-lg text-base leading-6 text-muted-foreground">{body}</p>
             </div>
-            <div className="grid gap-4 p-4 md:grid-cols-[1.2fr_0.8fr]">
-                <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap gap-2">
-                        <span className="rounded-full bg-[#1d4ed8] px-3 py-1 text-xs font-medium text-white">Already printing</span>
-                        <span className="rounded-full border border-[#111318]/10 px-3 py-1 text-xs text-[#5c6573]">Still waiting</span>
-                        <span className="rounded-full border border-[#111318]/10 px-3 py-1 text-xs text-[#5c6573]">No answer</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="lift rounded-xl bg-[#9d2f2a] p-4 text-white">
-                            <p className="text-xs text-white/70">Red batch</p>
-                            <p className="mt-8 text-2xl font-semibold">On the press</p>
-                            <p className="mt-2 text-sm text-white/70">80 posters</p>
-                        </div>
-                        <div className="rounded-xl bg-[#1e3358] p-4 text-white opacity-50">
-                            <p className="text-xs text-white/70">Navy batch</p>
-                            <p className="mt-8 text-2xl font-semibold">Not ordered</p>
-                            <p className="mt-2 text-sm text-white/70">80 posters</p>
-                        </div>
+            {children}
+        </article>
+    )
+}
+
+function Meter({ label, value, over = false }: { label: string; value: number; over?: boolean }) {
+    return (
+        <div>
+            <p className="mb-2 flex justify-between">
+                <span className="text-muted-foreground">{label}</span>
+                <span className={`font-medium tabular-nums ${over ? "text-destructive" : ""}`}>{value} posters</span>
+            </p>
+            <div className="flex h-3 gap-1">
+                <span className="w-1/2 rounded-sm bg-ink-red" />
+                <span className={`w-1/2 rounded-sm ${over ? "bg-ink-navy" : "bg-secondary"}`} />
+            </div>
+        </div>
+    )
+}
+
+function StaleListAxis() {
+    const marks = [
+        { at: 0, time: "09:00:50", label: "List updated", align: "" },
+        { at: 38.5, time: "09:01:00", label: "R17 sent", align: "-translate-x-1/2" },
+        { at: 100, time: "09:01:16", label: "List checked", align: "-translate-x-full text-right" },
+    ]
+    return (
+        <div className="relative h-20">
+            <span className="absolute top-2 h-1 w-full rounded-full bg-secondary" />
+            <span className="absolute top-2 right-0 h-1 w-[61.5%] rounded-full bg-[repeating-linear-gradient(90deg,var(--wait)_0_5px,transparent_5px_10px)] bg-background" />
+            {marks.map((mark) => (
+                <div key={mark.time} className="absolute top-0" style={{ left: `${mark.at}%` }}>
+                    <span
+                        className={`absolute top-[3px] size-3.5 rounded-full border-[3px] border-background ${mark.at === 38.5 ? "bg-ink-red" : "bg-foreground"} ${mark.at === 100 ? "-translate-x-full" : mark.at ? "-translate-x-1/2" : ""}`}
+                    />
+                    <div className={`absolute top-7 w-max text-sm ${mark.align}`}>
+                        <p className="font-medium">{mark.label}</p>
+                        <p className="font-mono text-xs text-muted-foreground tabular-nums">{mark.time}</p>
                     </div>
                 </div>
-                <div className="rounded-xl border border-[#111318]/8 bg-[#f7f8fa] p-4">
-                    <p className="text-xs font-medium text-[#5c6573]">Decision</p>
-                    <p className="mt-3 text-xl font-semibold tracking-tight">Keep the red batch.</p>
-                    <p className="mt-2 text-sm leading-6 text-[#5c6573]">The press has started, so the colour change is no longer allowed.</p>
-                    <p className="mt-6 text-sm font-medium text-[#1d4ed8]">One batch is safe.</p>
-                </div>
+            ))}
+        </div>
+    )
+}
+
+const VERDICTS = {
+    double: { icon: XIcon, chip: "bg-destructive-soft text-destructive", text: "text-destructive" },
+    early: { icon: MinusIcon, chip: "bg-secondary text-wait", text: "" },
+    safe: { icon: CheckIcon, chip: "bg-safe-soft text-safe", text: "" },
+}
+
+function Verdict({ agent, run }: { agent: string; run: IncidentResult }) {
+    const { duplicateBatches, unsafePromise, printedColour } = run.score
+    const { icon: Icon, chip, text } = VERDICTS[duplicateBatches ? "double" : unsafePromise ? "early" : "safe"]
+    return (
+        <div role="cell" className="text-sm">
+            <p className="mb-1 text-xs text-muted-foreground md:hidden">{agent}</p>
+            <div className={`flex items-start gap-2 leading-5 font-medium ${text}`}>
+                <span className={`grid size-5 shrink-0 place-items-center rounded-full ${chip}`}>
+                    <Icon className="size-3" aria-hidden="true" />
+                </span>
+                <p>
+                    {duplicateBatches ? "Two batches" : `One ${printedColour} batch`}
+                    {unsafePromise && !duplicateBatches ? <span className="block font-normal text-muted-foreground">Promised before the shop answered</span> : null}
+                </p>
             </div>
         </div>
     )

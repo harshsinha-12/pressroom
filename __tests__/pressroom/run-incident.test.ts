@@ -125,6 +125,33 @@ describe("runIncident history-aware", () => {
 })
 
 describe("runIncident general task", () => {
+    it("keeps a custom first option when that run has started", () => {
+        const result = runIncident({
+            scenarioId: "started",
+            mode: "history-aware",
+            instruction: "Switch to white if you still can. If black has started, keep it. We can only afford one run.",
+            task: {
+                id: "shirts",
+                title: "Team shirts",
+                originalOrderId: "S12",
+                replacementOrderId: "S13",
+                originalColour: "red",
+                replacementColour: "navy",
+                outcome: "started",
+                lateStaleStatus: true,
+                jobName: "Team shirts",
+                quantity: 40,
+                unit: "shirts",
+                originalLabel: "black",
+                replacementLabel: "white",
+            },
+        })
+
+        assert.equal(result.score.printedColour, "red")
+        assert.equal(result.score.duplicateBatches, false)
+        assert.match(result.summary, /black/)
+    })
+
     it("keeps navy when navy was the first colour and the press has started", () => {
         const result = runIncident({
             scenarioId: "started",

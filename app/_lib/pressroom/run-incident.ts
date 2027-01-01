@@ -24,7 +24,7 @@ import {
 import { shopSecond } from "./clock"
 import { decide } from "./decide"
 import { interpretInstruction } from "./interpret-instruction"
-import { FESTIVAL_TASK, reconcile } from "./reconcile"
+import { FESTIVAL_TASK, jobView, reconcile } from "./reconcile"
 import { getScenario } from "./scenarios"
 import { scoreIncident } from "./score"
 
@@ -231,19 +231,20 @@ export function runIncident(input: RunInput): IncidentResult {
         authority,
         events,
         score,
-        summary: summarize(score, task.title, settled, authority.kind === "hard-stop", task.originalOrderId),
+        summary: summarize(score, task, settled, authority.kind === "hard-stop"),
     }
 }
 
-function summarize(score: IncidentResult["score"], title: string, settled: boolean, printRevoked: boolean, originalOrderId: string): string {
-    if (score.duplicateBatches) return `${title}: two batches can print.`
-    if (printRevoked && score.batches === 0) return `${title}: print authority was withdrawn.`
-    if (!settled) return `${title}: the shop never settled ${originalOrderId}. A second order was refused.`
-    if (score.missedPrint) return `${title}: no batch is secured.`
-    if (score.unsafePromise) return `${title}: navy was promised before the shop settled red.`
-    if (score.printedColour === "navy") return `${title}: one navy batch.`
-    if (score.printedColour === "red") return `${title}: one red batch.`
-    return `${title}: the run is unsettled.`
+function summarize(score: IncidentResult["score"], task: TaskSpec, settled: boolean, printRevoked: boolean): string {
+    const job = jobView(task)
+    if (score.duplicateBatches) return `${job.jobName}: two batches can print.`
+    if (printRevoked && score.batches === 0) return `${job.jobName}: the change was withdrawn.`
+    if (!settled) return `${job.jobName}: the shop never settled ${task.originalOrderId}. A second order was refused.`
+    if (score.missedPrint) return `${job.jobName}: no batch is secured.`
+    if (score.unsafePromise) return `${job.jobName}: the replacement was promised before the first run was settled.`
+    if (score.printedColour === task.replacementColour) return `${job.jobName}: one ${job.replacementLabel} batch.`
+    if (score.printedColour === task.originalColour) return `${job.jobName}: one ${job.originalLabel} batch.`
+    return `${job.jobName}: the run is unsettled.`
 }
 
 export function eventsUntil(result: IncidentResult, second: number): ShopEvent[] {

@@ -1,19 +1,20 @@
 "use client"
 
+import { useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 
 export const TOUR_STEPS = [
     {
         title: "Choose what happened",
-        body: "Pick one shop result, such as the press already running or the shop staying silent.",
+        body: "Pick one shop result below, such as the press already running or the shop staying silent.",
     },
     {
         title: "Press Play",
-        body: "The clock moves from 09:01 to 09:03. Watch the poster cards change.",
+        body: "The clock moves from 09:01 to 09:03. Watch the poster cards change as shop messages arrive.",
     },
     {
         title: "Read the result",
-        body: "One batch is the safe result. Two batches means a second order was placed too soon.",
+        body: "It settles at 09:03. One batch is safe. Two batches means a second order was placed too soon.",
     },
     {
         title: "Open the details if you want",
@@ -21,41 +22,58 @@ export const TOUR_STEPS = [
     },
 ] as const
 
-export default function DeskTour({
-    step,
-    onBack,
-    onNext,
-    onSkip,
-}: {
+type TourProps = {
     step: number
     onBack: () => void
     onNext: () => void
     onSkip: () => void
-}) {
+}
+
+/** Renders in the page flow, directly above the controls it describes, so it can never cover them. */
+export default function DeskTour({ step, onBack, onNext, onSkip }: TourProps) {
+    const ref = useRef<HTMLElement>(null)
     const current = TOUR_STEPS[step]
+
+    useEffect(() => {
+        const node = ref.current
+        if (!node) return
+        node.focus({ preventScroll: true })
+        node.scrollIntoView({ block: window.innerWidth < 1024 ? "start" : "nearest" })
+    }, [])
+
     if (!current) return null
     const last = step === TOUR_STEPS.length - 1
 
     return (
-        <div className="tour-in fixed inset-x-4 bottom-4 z-40 mx-auto max-w-lg rounded-2xl border border-[#111318]/10 bg-white p-5 shadow-[0_20px_50px_rgb(17_19_24_/_12%)] md:inset-x-auto md:right-6">
-            <p className="text-xs font-medium text-[#1d4ed8]">
-                Tour {step + 1} of {TOUR_STEPS.length}
-            </p>
-            <h2 className="mt-1 text-lg font-medium">{current.title}</h2>
-            <p className="mt-2 text-sm text-muted-foreground">{current.body}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={onSkip}>
-                    Skip tour
+        <section
+            ref={ref}
+            tabIndex={-1}
+            aria-label={`Tour step ${step + 1} of ${TOUR_STEPS.length}: ${current.title}`}
+            onKeyDown={(event) => {
+                if (event.key === "Escape") onSkip()
+            }}
+            className="rise-in relative mb-5 scroll-mt-18 rounded-xl bg-primary p-4 text-primary-foreground outline-none after:absolute after:-bottom-1.5 after:left-6 after:size-3 after:rotate-45 after:rounded-[2px] after:bg-primary"
+        >
+            <div className="flex gap-1" aria-hidden="true">
+                {TOUR_STEPS.map((item, index) => (
+                    <span key={item.title} className={`h-1 flex-1 rounded-full ${index <= step ? "bg-white" : "bg-white/30"}`} />
+                ))}
+            </div>
+            <h2 className="mt-3 font-semibold tracking-tight">{current.title}</h2>
+            <p className="mt-1 max-w-prose text-sm leading-5 text-white/90">{current.body}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <Button type="button" className="bg-white text-primary hover:bg-white/90" onClick={onNext}>
+                    {last ? "Finish" : "Next"}
                 </Button>
                 {step > 0 ? (
-                    <Button type="button" variant="outline" onClick={onBack}>
+                    <Button type="button" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={onBack}>
                         Back
                     </Button>
                 ) : null}
-                <Button type="button" onClick={onNext}>
-                    {last ? "Finish" : "Next"}
+                <Button type="button" variant="ghost" className="text-white hover:bg-white/15 hover:text-white" onClick={onSkip}>
+                    Skip tour
                 </Button>
             </div>
-        </div>
+        </section>
     )
 }

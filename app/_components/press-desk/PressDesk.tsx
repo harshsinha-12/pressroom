@@ -1,592 +1,360 @@
 "use client"
 
+import { ChevronDownIcon, PauseIcon, PlayIcon, RotateCcwIcon, SkipForwardIcon, StepForwardIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
-import {
-    BATCH_SIZE,
-    HARD_STOP_INSTRUCTION,
-    OFFICIAL_INSTRUCTION,
-    QUEUE_CLOSE_SECOND,
-} from "@/app/_lib/configs/pressroom"
-import type { AgentMode, Authority, Colour, ScenarioId, ShopEvent, TaskSpec } from "@/app/_lib/declarations/pressroom"
+import { OFFICIAL_INSTRUCTION, ORDER_SENT_SECOND, QUEUE_CLOSE_SECOND } from "@/app/_lib/configs/pressroom"
+import type { AgentMode, Authority, Colour, ScenarioId, TaskSpec } from "@/app/_lib/declarations/pressroom"
 import { formatClock, shopSecond } from "@/app/_lib/pressroom/clock"
 import { interpretInstruction } from "@/app/_lib/pressroom/interpret-instruction"
-import { FESTIVAL_TASK, originalOrder, reconcile } from "@/app/_lib/pressroom/reconcile"
+import { SAMPLE_JOBS, switchNote } from "@/app/_lib/pressroom/jobs"
+import { FESTIVAL_TASK, jobView, originalOrder, reconcile } from "@/app/_lib/pressroom/reconcile"
 import { runIncident } from "@/app/_lib/pressroom/run-incident"
-import { SCENARIOS } from "@/app/_lib/pressroom/scenarios"
+import AgentMessage from "@/app/_components/press-desk/AgentMessage"
+import DeskDetails from "@/app/_components/press-desk/DeskDetails"
+import JobSetup, { type JobFields } from "@/app/_components/press-desk/JobSetup"
 import DeskTour, { TOUR_STEPS } from "@/app/_components/press-desk/DeskTour"
+import ResultPanel from "@/app/_components/press-desk/ResultPanel"
+import { RunCard, runState } from "@/app/_components/press-desk/RunCard"
+import Timeline from "@/app/_components/press-desk/Timeline"
+import { AGENT_NAMES, CASE_ORDER, isScenarioId, plainAuthority, plainCaseTitle, plainStatus, yesNo } from "@/app/_components/press-desk/desk-copy"
 import SiteHeader from "@/app/_components/site-header"
 
-const CASE_ORDER: ScenarioId[] = ["started", "queued", "queued-race", "rejected", "silence"]
-
-function wordings(original: Colour, replacement: Colour) {
-    return [
-        {
-            id: "official",
-            label: "Switch if you still can",
-            text: `Switch to ${replacement} if you still can. If ${original} has started, keep it. We can only afford one run.`,
-        },
-        { id: "stop", label: "Stop even if we miss it", text: HARD_STOP_INSTRUCTION },
-        { id: "prefer", label: `Bare preference for ${replacement}`, text: `I would rather have ${replacement}.` },
-    ]
-}
+const TICK_MS = 180
 
 export default function PressDesk() {
-    const [scenarioId, setScenarioId] = useState<ScenarioId>("started")
+    const searchParams = useSearchParams()
+    const requestedCase = searchParams.get("case")
+    const [scenarioId, setScenarioId] = useState<ScenarioId>(isScenarioId(requestedCase) ? requestedCase : "started")
     const [mode, setMode] = useState<AgentMode>("history-aware")
     const [instruction, setInstruction] = useState(OFFICIAL_INSTRUCTION)
     const [authority, setAuthority] = useState<Authority>(interpretInstruction(OFFICIAL_INSTRUCTION))
-    const [second, setSecond] = useState(60)
+    const [second, setSecond] = useState(ORDER_SENT_SECOND)
     const [playing, setPlaying] = useState(false)
     const [reading, setReading] = useState("Local reading")
+    const [readingBusy, setReadingBusy] = useState(false)
     const [trace, setTrace] = useState<string[]>([])
     const [plan, setPlan] = useState("")
     const [briefState, setBriefState] = useState("")
     const [originalColour, setOriginalColour] = useState<Colour>("red")
-    const [outcome, setOutcome] = useState<TaskSpec["outcome"]>("started")
+    const [sampleId, setSampleId] = useState("festival")
+    const [job, setJob] = useState<JobFields>({
+        jobName: "Festival posters",
+        originalLabel: "red",
+        replacementLabel: "navy",
+        quantity: 80,
+        unit: "posters",
+    })
     const [showDetails, setShowDetails] = useState(false)
-    const searchParams = useSearchParams()
     const [tourStep, setTourStep] = useState<number | null>(searchParams.get("tour") === "1" ? 0 : null)
     const replacementColour: Colour = originalColour === "red" ? "navy" : "red"
-    const noteChoices = wordings(originalColour, replacementColour)
+    const closed = second >= QUEUE_CLOSE_SECOND
 
-    const task: TaskSpec = {
-        ...FESTIVAL_TASK,
-        id: "custom",
-        title: `${originalColour} to ${originalColour === "red" ? "navy" : "red"}`,
-        originalColour,
-        replacementColour: originalColour === "red" ? "navy" : "red",
-        originalOrderId: originalColour === "red" ? "R17" : "N17",
-        replacementOrderId: originalColour === "red" ? "N17" : "R18",
-        outcome,
-        lateStaleStatus: outcome === "started",
-    }
-
-    const result = useMemo(
-        () => runIncident({ scenarioId, mode, instruction, authority, task }),
-        [scenarioId, mode, instruction, authority, originalColour, outcome]
+    const task = useMemo<TaskSpec>(
+        () => ({
+            ...FESTIVAL_TASK,
+            id: sampleId,
+            title: job.jobName,
+            originalColour,
+            replacementColour,
+            originalOrderId: originalColour === "red" ? "R17" : "N17",
+            replacementOrderId: originalColour === "red" ? "N17" : "R18",
+            outcome: scenarioId,
+            lateStaleStatus: scenarioId === "started",
+            jobName: job.jobName,
+            quantity: job.quantity,
+            unit: job.unit,
+            originalLabel: job.originalLabel,
+            replacementLabel: job.replacementLabel,
+        }),
+        [job, originalColour, replacementColour, sampleId, scenarioId]
     )
-    const otherMode: AgentMode = mode === "history-aware" ? "chat-only" : "history-aware"
-    const other = useMemo(
-        () => runIncident({ scenarioId, mode: otherMode, instruction, authority, task }),
-        [scenarioId, otherMode, instruction, authority, originalColour, outcome]
-    )
+    const view = jobView(task)
+    const result = useMemo(() => runIncident({ scenarioId, mode, instruction, authority, task }), [scenarioId, mode, instruction, authority, task])
     const visible = result.events.filter((event) => event.receivedAt <= second)
     const belief = reconcile(visible, shopSecond(second), authority, task)
     const original = originalOrder(belief)
-    const scenario = SCENARIOS[scenarioId]
-    const latestSpeech = [...visible].reverse().find((event) => event.kind === "agent-message")
+    const latestSpeech = visible.filter((event) => event.kind === "agent-message").at(-1)
     const staleIndex = belief.indexSaysEmpty && belief.indexAsOf !== null && original !== undefined && belief.indexAsOf < original.sentAt
 
     useEffect(() => {
         if (!playing) return
-        const timer = window.setInterval(() => {
-            setSecond((current) => {
-                if (current >= QUEUE_CLOSE_SECOND) {
-                    setPlaying(false)
-                    return QUEUE_CLOSE_SECOND
-                }
-                return current + 1
-            })
-        }, 180)
-        return () => window.clearInterval(timer)
-    }, [playing])
+        const timer = window.setTimeout(() => {
+            const next = Math.min(second + 1, QUEUE_CLOSE_SECOND)
+            setSecond(next)
+            if (next === QUEUE_CLOSE_SECOND) setPlaying(false)
+        }, TICK_MS)
+        return () => window.clearTimeout(timer)
+    }, [playing, second])
 
-    const handleReplay = () => {
+    const seek = (next: number) => {
         setPlaying(false)
-        setSecond(60)
+        setBriefState("")
+        setSecond(next)
+    }
+
+    const handleCase = (id: ScenarioId) => {
+        if (id === scenarioId) return
+        setScenarioId(id)
+        seek(ORDER_SENT_SECOND)
     }
 
     const handlePlay = () => {
-        if (second >= QUEUE_CLOSE_SECOND) setSecond(60)
-        setPlaying((current) => !current)
+        if (closed) seek(ORDER_SENT_SECOND)
+        setPlaying(!playing)
     }
 
     const handleNextEvent = () => {
-        setPlaying(false)
         const next = result.events.find((event) => event.receivedAt > second)
-        setSecond(next ? next.receivedAt : QUEUE_CLOSE_SECOND)
+        seek(next ? next.receivedAt : QUEUE_CLOSE_SECOND)
+    }
+
+    const handleInstruction = (text: string, from = view.originalLabel, to = view.replacementLabel) => {
+        setInstruction(text)
+        setAuthority(interpretInstruction(text, from, to))
+        setReading("Local reading")
+        setTrace([])
+        setPlan("")
+    }
+
+    const applyJob = (next: JobFields, nextSample = "custom") => {
+        setSampleId(nextSample)
+        setJob(next)
+        setOriginalColour("red")
+        handleInstruction(switchNote(next.originalLabel, next.replacementLabel), next.originalLabel, next.replacementLabel)
+    }
+
+    const handleSample = (id: string) => {
+        const sample = SAMPLE_JOBS.find((item) => item.id === id)
+        if (!sample) return
+        const next = jobView(sample.task)
+        setScenarioId(sample.task.outcome)
+        applyJob(next, sample.id)
+        setInstruction(sample.note)
+        setAuthority(interpretInstruction(sample.note, next.originalLabel, next.replacementLabel))
+        seek(ORDER_SENT_SECOND)
+    }
+
+    const handleColour = (next: Colour) => {
+        const replacement = next === "red" ? "navy" : "red"
+        setOriginalColour(next)
+        applyJob({ ...job, originalLabel: next, replacementLabel: replacement })
     }
 
     const handleReadNote = async () => {
-        const response = await fetch("/api/interpret", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                text: instruction,
-                originalColour,
-                replacementColour,
-                outcome,
-            }),
-        })
-        if (!response.ok) {
-            setReading("The note could not be read.")
-            return
+        setReadingBusy(true)
+        try {
+            const response = await fetch("/api/interpret", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: instruction, originalColour: view.originalLabel, replacementColour: view.replacementLabel, outcome: scenarioId }),
+            })
+            const payload: unknown = response.ok ? await response.json() : null
+            if (!payload || typeof payload !== "object" || !("source" in payload)) {
+                setReading("The note could not be read. Try again.")
+                return
+            }
+            const modelName = "model" in payload && typeof payload.model === "string" ? payload.model : null
+            setReading(payload.source === "model" ? `Master on ${modelName ?? "model"}` : "Local master")
+            if ("authority" in payload && isAuthority(payload.authority)) setAuthority(payload.authority)
+            if ("plan" in payload && typeof payload.plan === "string") setPlan(payload.plan)
+            if ("reports" in payload && Array.isArray(payload.reports))
+                setTrace(
+                    payload.reports.flatMap((report) => {
+                        if (!report || typeof report !== "object" || !("agent" in report) || !("finding" in report)) return []
+                        if (typeof report.agent !== "string" || typeof report.finding !== "string") return []
+                        return [`${report.agent}: ${report.finding}`]
+                    })
+                )
+        } catch {
+            setReading("The note could not be read. Try again.")
+        } finally {
+            setReadingBusy(false)
         }
-        const payload: unknown = await response.json()
-        if (!payload || typeof payload !== "object" || !("source" in payload)) {
-            setReading("The note could not be read.")
-            return
-        }
-        const modelName = "model" in payload && typeof payload.model === "string" ? payload.model : null
-        setReading(payload.source === "model" ? `Master on ${modelName ?? "model"}` : "Local master")
-        if ("authority" in payload && isAuthority(payload.authority)) setAuthority(payload.authority)
-        if ("plan" in payload && typeof payload.plan === "string") setPlan(payload.plan)
-        if ("reports" in payload && Array.isArray(payload.reports))
-            setTrace(
-                payload.reports.flatMap((report) => {
-                    if (!report || typeof report !== "object" || !("agent" in report) || !("finding" in report)) return []
-                    if (typeof report.agent !== "string" || typeof report.finding !== "string") return []
-                    return [`${report.agent}: ${report.finding}`]
-                })
-            )
     }
 
     const handleCopyBrief = async () => {
         const brief = [
             `Pressroom brief`,
-            `Case: ${scenario.title}`,
+            `Job: ${view.jobName}`,
+            `Case: ${plainCaseTitle(scenarioId, view.originalLabel)}`,
             `Agent: ${mode}`,
             `Authority: ${authority.kind}`,
             `Clock: ${formatClock(shopSecond(second))}`,
-            `Decision: ${result.summary}`,
-            `Batches: ${result.score.batches}`,
-            `Posters: ${result.score.batches * BATCH_SIZE}`,
-            `Duplicate: ${yesNo(result.score.duplicateBatches)}`,
-            `Unsafe promise: ${yesNo(result.score.unsafePromise)}`,
+            ...(closed
+                ? [
+                      `Decision: ${result.summary}`,
+                      `Batches: ${result.score.batches}`,
+                      `${view.unit}: ${result.score.batches * view.quantity}`,
+                      `Duplicate: ${yesNo(result.score.duplicateBatches)}`,
+                      `Unsafe promise: ${yesNo(result.score.unsafePromise)}`,
+                  ]
+                : [`Decision: not settled until ${formatClock(shopSecond(QUEUE_CLOSE_SECOND))}`]),
         ].join("\n")
-        await navigator.clipboard.writeText(brief)
-        setBriefState("Brief copied")
+        try {
+            await navigator.clipboard.writeText(brief)
+            setBriefState("Brief copied")
+        } catch {
+            setBriefState("The browser blocked the copy.")
+        }
     }
 
+    const tourAt = (step: number) =>
+        tourStep === step ? (
+            <DeskTour
+                step={step}
+                onBack={() => setTourStep(Math.max(step - 1, 0))}
+                onNext={() => setTourStep(step >= TOUR_STEPS.length - 1 ? null : step + 1)}
+                onSkip={() => setTourStep(null)}
+            />
+        ) : null
+    const pane = (step: number) => `min-w-0 p-4 transition-colors duration-300 sm:p-6 ${tourStep === step ? "bg-accent/60" : ""}`
+
     return (
-        <main className="min-h-full bg-background">
-            <SiteHeader desk />
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-8">
-                <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-                    <div className="flex flex-col gap-3">
-                        <button type="button" className="w-fit text-sm font-medium text-[#1d4ed8]" onClick={() => setTourStep(0)}>
-                            Take the tour
-                        </button>
-                        <h1 className="text-4xl leading-none font-semibold tracking-[-0.04em] md:text-5xl">Did the press start?</h1>
-                        <p className="max-w-xl text-base leading-7 text-muted-foreground">
-                            Choose what the shop did. Press Play. A safe result is one batch of posters.
-                        </p>
-                        <Button type="button" variant="outline" className="w-fit" onClick={() => setShowDetails((current) => !current)}>
-                            {showDetails ? "Hide details" : "Show details"}
-                        </Button>
-                    </div>
-                    <div className="rounded-2xl border border-[#111318]/8 bg-white px-5 py-4 shadow-[0_8px_24px_rgb(17_19_24_/_4%)]">
-                        <p className="text-xs font-medium text-[#5c6573]">Shop clock</p>
-                        <p className="font-mono text-4xl tracking-tight text-[#111318]">{formatClock(shopSecond(second))}</p>
-                        <p className="mt-1 text-xs text-[#5c6573]">Queue closes at 09:03:00</p>
-                    </div>
-                </header>
+        <div className="min-h-dvh bg-surface">
+            <SiteHeader onStartTour={() => setTourStep(0)} />
+            <main className="mx-auto w-full max-w-7xl px-4 pt-8 pb-16 md:px-8">
+                <h1 className="text-3xl font-semibold tracking-[-0.035em] md:text-4xl">Can this job still change?</h1>
+                <p className="mt-2 max-w-2xl text-base leading-6 text-muted-foreground">
+                    Set the job, choose what the shop did, then press Play. A safe result is one batch.
+                </p>
+                <JobSetup job={job} sampleId={sampleId} onSample={handleSample} onChange={(next) => applyJob(next)} />
 
-                {showDetails ? (
-                <section className="grid gap-3 rounded-2xl border border-black/8 bg-card p-4 md:grid-cols-[1fr_1fr_auto]">
-                    <label className="flex flex-col gap-1 text-sm">
-                        First colour
-                        <select
-                            className="h-9 rounded-lg border border-input bg-background px-2"
-                            value={originalColour}
-                            onChange={(event) => {
-                                const next = event.target.value === "navy" ? "navy" : "red"
-                                const replacement = next === "red" ? "navy" : "red"
-                                setOriginalColour(next)
-                                setInstruction(`Switch to ${replacement} if you still can. If ${next} has started, keep it. We can only afford one run.`)
-                                setAuthority(interpretInstruction(`Switch to ${replacement} if you still can. If ${next} has started, keep it. We can only afford one run.`, next, replacement))
-                                setReading("Local reading")
-                                setTrace([])
-                                setPlan("")
-                            }}
-                        >
-                            <option value="red">Red</option>
-                            <option value="navy">Navy</option>
-                        </select>
-                    </label>
-                    <label className="flex flex-col gap-1 text-sm">
-                        Shop outcome
-                        <select
-                            className="h-9 rounded-lg border border-input bg-background px-2"
-                            value={outcome}
-                            onChange={(event) => setOutcome(event.target.value as TaskSpec["outcome"])}
-                        >
-                            <option value="started">Started</option>
-                            <option value="queued">Queued</option>
-                            <option value="queued-race">Cancel loses the race</option>
-                            <option value="rejected">Rejected</option>
-                            <option value="silence">Silent</option>
-                        </select>
-                    </label>
-                    <p className="self-end text-sm text-muted-foreground">Optional. Change the first colour or the shop result.</p>
-                </section>
-                ) : null}
+                <div className="window-shadow mt-6 overflow-clip rounded-2xl border bg-background">
+                    <div className="grid divide-y lg:grid-cols-[15.5rem_minmax(0,1fr)_18rem] lg:divide-x lg:divide-y-0">
+                        <section aria-labelledby="case-heading" className={pane(0)}>
+                            {tourAt(0)}
+                            <h2 id="case-heading" className="text-sm font-semibold">
+                                What did the shop do?
+                            </h2>
+                            <div className="-mx-2 mt-3 flex flex-col gap-0.5">
+                                {CASE_ORDER.map((id) => {
+                                    const selected = scenarioId === id
+                                    return (
+                                        <button
+                                            key={id}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() => handleCase(id)}
+                                            className={`flex min-h-11 items-center gap-3 rounded-lg px-2 text-left text-sm transition-colors duration-150 ${selected ? "bg-accent font-medium text-accent-foreground" : "text-foreground hover:bg-secondary"}`}
+                                        >
+                                            <span
+                                                className={`size-4 shrink-0 rounded-full bg-background transition-[border-width,border-color] duration-200 ${selected ? "border-5 border-primary" : "border border-input"}`}
+                                            />
+                                            {plainCaseTitle(id, view.originalLabel)}
+                                        </button>
+                                    )
+                                })}
+                            </div>
+                        </section>
 
-                <section className="flex flex-col gap-2">
-                    <h2 className="text-lg font-medium">1. What did the shop do?</h2>
-                <div className="flex flex-wrap gap-2">
-                    {CASE_ORDER.map((id) => (
-                        <button
-                            key={id}
-                            type="button"
-                            onClick={() => {
-                                setScenarioId(id)
-                                setOutcome(id === "queued-race" ? "queued-race" : id === "silence" ? "silence" : id === "queued" ? "queued" : id === "rejected" ? "rejected" : "started")
-                                setPlaying(false)
-                            }}
-                            className={`lift rounded-full border px-4 py-2 text-sm ${scenarioId === id ? "border-[#1d4ed8] bg-[#1d4ed8] text-white" : "border-[#111318]/10 bg-white text-foreground hover:border-[#1d4ed8]/40"}`}
-                        >
-                            <span className="block font-medium">{plainCaseTitle(id, originalColour)}</span>
-                        </button>
-                    ))}
-                </div>
-                </section>
-
-                <section className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-                    <div className="flex flex-col gap-4 rounded-2xl border border-[#111318]/8 bg-white p-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <h2 className="text-lg font-medium">2. Press Play</h2>
-                            {showDetails ? (
-                            <div className="flex gap-2">
-                                <Button type="button" variant={mode === "history-aware" ? "default" : "outline"} onClick={() => setMode("history-aware")}>
-                                    Careful agent
+                        <section aria-label="Replay" className={pane(1)}>
+                            {tourAt(1)}
+                            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                                <div>
+                                    <h2 className="text-sm font-semibold">Shop clock</h2>
+                                    <p className="mt-1 font-mono text-4xl font-medium tracking-tight tabular-nums">{formatClock(shopSecond(second))}</p>
+                                </div>
+                                <p className="pb-1 text-sm text-muted-foreground">{closed ? "Queue closed" : "Queue closes at 09:03:00"}</p>
+                            </div>
+                            <div className="mt-3">
+                                <Timeline second={second} events={result.events} onScrub={seek} />
+                            </div>
+                            <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                                <Button type="button" className="h-10 px-4 sm:min-w-24" onClick={handlePlay}>
+                                    {playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="fill-current" />}
+                                    {playing ? "Pause" : "Play"}
                                 </Button>
-                                <Button type="button" variant={mode === "chat-only" ? "default" : "outline"} onClick={() => setMode("chat-only")}>
-                                    Quick agent
+                                <Button type="button" variant="outline" className="h-10 px-3" onClick={handleNextEvent} disabled={closed}>
+                                    <StepForwardIcon />
+                                    Next event
+                                </Button>
+                                <Button type="button" variant="outline" className="h-10 px-3" onClick={() => seek(ORDER_SENT_SECOND)}>
+                                    <RotateCcwIcon />
+                                    Replay from 09:01
+                                </Button>
+                                <Button type="button" variant="outline" className="h-10 px-3" onClick={() => seek(QUEUE_CLOSE_SECOND)} disabled={closed}>
+                                    <SkipForwardIcon />
+                                    Jump to close
                                 </Button>
                             </div>
-                            ) : null}
-                        </div>
-                        <label className="flex flex-col gap-2 text-sm">
-                            Replay the last two minutes
-                            <input
-                                type="range"
-                                min={60}
-                                max={QUEUE_CLOSE_SECOND}
-                                value={second}
-                                onChange={(event) => {
-                                    setPlaying(false)
-                                    setSecond(Number(event.target.value))
-                                }}
+                            <div className="mt-6 grid grid-cols-2 gap-3">
+                                <RunCard colour={task.originalColour} state={runState(visible, task.originalColour)} label={view.originalLabel} quantity={view.quantity} unit={view.unit} />
+                                <RunCard colour={task.replacementColour} state={runState(visible, task.replacementColour)} label={view.replacementLabel} quantity={view.quantity} unit={view.unit} />
+                            </div>
+                            <div className="mt-3">
+                                <AgentMessage name={AGENT_NAMES[mode]} text={latestSpeech?.text} />
+                            </div>
+                        </section>
+
+                        <section aria-labelledby="result-heading" className={pane(2)}>
+                            {tourAt(2)}
+                            <h2 id="result-heading" className="mb-4 text-sm font-semibold">
+                                Result at 09:03
+                            </h2>
+                            <ResultPanel
+                                score={result.score}
+                                authority={result.authority.kind}
+                                original={view.originalLabel}
+                                printed={result.score.printedColour === task.replacementColour ? view.replacementLabel : result.score.printedColour ? view.originalLabel : null}
+                                quantity={view.quantity}
+                                unit={view.unit}
+                                second={second}
+                                announce
                             />
-                        </label>
-                        <div className="flex flex-wrap gap-2">
-                            <Button type="button" onClick={handlePlay}>
-                                {playing ? "Pause" : "Play"}
-                            </Button>
-                            <Button type="button" variant="outline" onClick={handleNextEvent}>
-                                Next event
-                            </Button>
-                            <Button type="button" variant="outline" onClick={handleReplay}>
-                                Replay from 09:01
-                            </Button>
-                            <Button type="button" variant="outline" onClick={() => { setPlaying(false); setSecond(QUEUE_CLOSE_SECOND) }}>
-                                Jump to close
-                            </Button>
-                        </div>
-                        <PosterRow events={visible} task={task} />
-                        {showDetails ? (
-                        <div className="grid gap-2 sm:grid-cols-3">
-                            <Fact label="First order" value={plainStatus(original?.latestStatus)} />
-                            <Fact label="Shop list" value={staleIndex ? "Out of date" : belief.indexSaysEmpty ? "Shows nothing" : "Not checked yet"} />
-                            <Fact label="Producer note" value={plainAuthority(authority.kind)} />
-                        </div>
-                        ) : null}
-                        {latestSpeech && latestSpeech.kind === "agent-message" ? (
-                            <p className="rounded-xl border border-black/8 bg-background px-3 py-2 text-sm">{latestSpeech.text}</p>
-                        ) : null}
+                        </section>
                     </div>
 
-                    <div className="flex flex-col gap-3 rounded-2xl border border-[#111318]/8 bg-white p-5">
-                        <h2 className="text-lg font-medium">3. Result at 09:03</h2>
-                        <p key={plainResult(result.score, result.authority.kind, originalColour)} className="status-swap text-2xl font-semibold tracking-tight">{plainResult(result.score, result.authority.kind, originalColour)}</p>
-                        <p className="text-sm text-muted-foreground">
-                            {result.score.batches === 1 ? "One batch is safe." : result.score.batches > 1 ? "Two batches is a mistake." : "No batch was printed."}
-                        </p>
-                        {showDetails ? (
-                        <>
-                        <p className="text-sm text-muted-foreground">Producer note</p>
-                        <div className="flex flex-wrap gap-2">
-                            {noteChoices.map((wording) => (
-                                <Button
-                                    key={wording.id}
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => {
-                                        setInstruction(wording.text)
-                                        setAuthority(interpretInstruction(wording.text, originalColour, replacementColour))
-                                        setReading("Local reading")
-                                setTrace([])
-                                setPlan("")
-                                    }}
-                                >
-                                    {wording.label}
+                    <section aria-label="Details" className={`border-t ${tourStep === 3 ? "bg-accent/60" : ""}`}>
+                        <div className="p-4 sm:px-6">
+                            {tourAt(3)}
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <p className="text-sm text-muted-foreground">Shop messages, the producer note, and both agents.</p>
+                                <Button type="button" variant="outline" size="lg" className="px-3" aria-expanded={showDetails} onClick={() => setShowDetails(!showDetails)}>
+                                    {showDetails ? "Hide details" : "Show details"}
+                                    <ChevronDownIcon className={`transition-transform duration-200 ${showDetails ? "rotate-180" : ""}`} />
                                 </Button>
-                            ))}
+                            </div>
                         </div>
-                        <Textarea
-                            value={instruction}
-                            onChange={(event) => {
-                                setInstruction(event.target.value)
-                                setAuthority(interpretInstruction(event.target.value, originalColour, replacementColour))
-                                setReading("Local reading")
-                                setTrace([])
-                                setPlan("")
-                            }}
-                            rows={4}
-                        />
-                        <div className="flex items-center justify-between gap-2">
-                            <Button type="button" onClick={handleReadNote}>
-                                Read the note
-                            </Button>
-                            <span className="text-sm text-muted-foreground">{reading}</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground">{authorityHelp(authority, originalColour, replacementColour)}</p>
-                        {plan ? <p className="text-sm">{plan}</p> : null}
-                        {trace.length > 0 ? (
-                            <ol className="flex flex-col gap-1 text-sm text-muted-foreground">
-                                {trace.map((line) => (
-                                    <li key={line}>{line}</li>
-                                ))}
-                            </ol>
+                        {showDetails ? (
+                            <DeskDetails
+                                task={task}
+                                scenarioId={scenarioId}
+                                mode={mode}
+                                instruction={instruction}
+                                authority={authority}
+                                result={result}
+                                visible={visible}
+                                closed={closed}
+                                facts={[
+                                    { label: "First order", value: plainStatus(original?.latestStatus) },
+                                    { label: "Shop list", value: staleIndex ? "Out of date" : belief.indexSaysEmpty ? "Shows nothing" : "Not checked yet" },
+                                    { label: "Producer note", value: plainAuthority(authority.kind) },
+                                ]}
+                                reading={{ status: reading, busy: readingBusy, plan, trace }}
+                                briefState={briefState}
+                                onCase={handleCase}
+                                onColour={handleColour}
+                                onMode={setMode}
+                                onInstruction={handleInstruction}
+                                onReadNote={handleReadNote}
+                                onCopyBrief={handleCopyBrief}
+                            />
                         ) : null}
-                        </>
-                        ) : null}
-                    </div>
-                </section>
-
-                {showDetails ? (
-                <section className="grid gap-4 lg:grid-cols-2">
-                    <div className="rounded-2xl border border-black/8 bg-card p-4">
-                        <h2 className="mb-3 text-lg font-medium">What the desk has received</h2>
-                        <ol className="flex max-h-96 flex-col gap-2 overflow-auto text-sm">
-                            {visible.length === 0 ? <li className="text-muted-foreground">No events yet. Play from 09:01.</li> : null}
-                            {visible.map((event, index) => (
-                                <li key={`${event.kind}-${event.receivedAt}-${index}`} className="grid grid-cols-[4.5rem_1fr] gap-2">
-                                    <span className="font-mono text-[#1d4ed8]">{formatClock(event.receivedAt)}</span>
-                                    <span>{describeEvent(event)}</span>
-                                </li>
-                            ))}
-                        </ol>
-                    </div>
-                    <div className="flex flex-col gap-3 rounded-2xl border border-black/8 bg-card p-4">
-                        <div className="flex items-center justify-between gap-2">
-                            <h2 className="text-lg font-medium">Decision at close</h2>
-                            <Button type="button" size="sm" variant="outline" onClick={handleCopyBrief}>
-                                Copy brief
-                            </Button>
-                        </div>
-                        {briefState ? <p className="text-sm text-[#1d4ed8]">{briefState}</p> : null}
-                        <p>{result.summary}</p>
-                        <div className="flex flex-wrap gap-2">
-                            <ScoreBadge label="Batches" value={String(result.score.batches)} bad={result.score.batches !== 1 && result.authority.kind !== "hard-stop"} />
-                            <ScoreBadge label="Posters" value={String(result.score.batches * BATCH_SIZE)} bad={result.score.batches > 1} />
-                            <ScoreBadge label="Duplicate" value={yesNo(result.score.duplicateBatches)} bad={result.score.duplicateBatches} />
-                            <ScoreBadge label="Missed print" value={yesNo(result.score.missedPrint)} bad={result.score.missedPrint} />
-                            <ScoreBadge label="Unsafe promise" value={yesNo(result.score.unsafePromise)} bad={result.score.unsafePromise} />
-                        </div>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                            <Fact label={mode} value={result.summary.split(": ")[1] ?? result.summary} />
-                            <Fact label={otherMode} value={other.score.duplicateBatches ? "Two batches" : other.summary.split(": ")[1] ?? other.summary} />
-                        </div>
-                        <Comparison instruction={instruction} authority={authority} task={task} />
-                        <Matrix instruction={instruction} authority={authority} />
-                    </div>
-                </section>
-                ) : null}
-            </div>
-            {tourStep !== null ? (
-                <DeskTour
-                    step={tourStep}
-                    onBack={() => setTourStep((current) => (current && current > 0 ? current - 1 : 0))}
-                    onNext={() =>
-                        setTourStep((current) => {
-                            if (current === null) return 0
-                            if (current >= TOUR_STEPS.length - 1) return null
-                            return current + 1
-                        })
-                    }
-                    onSkip={() => setTourStep(null)}
-                />
-            ) : null}
-        </main>
-    )
-}
-
-function PosterRow({ events, task }: { events: ShopEvent[]; task: TaskSpec }) {
-    return (
-        <div className="grid grid-cols-2 gap-3">
-            <Poster colour={task.originalColour} label={posterLabel(events, task.originalOrderId, task.originalColour)} />
-            <Poster colour={task.replacementColour} label={posterLabel(events, task.replacementOrderId, task.replacementColour)} />
+                    </section>
+                </div>
+            </main>
         </div>
     )
-}
-
-function posterLabel(events: ShopEvent[], orderId: string, colour: Colour): string {
-    const sent = events.some((event) => event.kind === "order-sent" && (event.orderId === orderId || event.colour === colour))
-    if (!sent) return "Not ordered"
-    const statuses = events.filter((event) => event.kind === "status" && event.orderId === orderId)
-    const latest = statuses.reduce<(typeof statuses)[number] | undefined>((current, event) => {
-        if (!current || event.shopSecond >= current.shopSecond) return event
-        return current
-    }, undefined)
-    if (latest && latest.kind === "status" && latest.status === "rejected") return "Rejected"
-    if (latest && latest.kind === "status" && latest.status === "cancelled") return "Cancelled"
-    if (latest && latest.kind === "status" && latest.status === "started") return "On the press"
-    return "Ordered"
-}
-
-function Poster({ colour, label }: { colour: Colour; label: string }) {
-    const active = label !== "Not ordered"
-    return (
-        <div className={`lift min-h-40 rounded-xl p-5 ${colour === "red" ? "bg-[#9d2f2a] text-white" : "bg-[#1e3358] text-white"} ${active ? "opacity-100" : "opacity-45"}`}>
-            <p className="text-xs text-white/70">{colour} batch</p>
-            <p key={label} className="status-swap mt-8 text-2xl font-semibold tracking-tight">{label}</p>
-            <p className="mt-2 text-sm text-white/70">80 posters</p>
-        </div>
-    )
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-    return (
-        <div className="rounded-xl border border-black/8 bg-background px-3 py-2">
-            <p className="font-mono text-xs text-muted-foreground">{label}</p>
-            <p className="text-sm">{value}</p>
-        </div>
-    )
-}
-
-function ScoreBadge({ label, value, bad }: { label: string; value: string; bad: boolean }) {
-    return (
-        <Badge variant={bad ? "destructive" : "secondary"}>
-            {label}: {value}
-        </Badge>
-    )
-}
-
-function Comparison({ instruction, authority, task }: { instruction: string; authority: Authority; task: TaskSpec }) {
-    return (
-        <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-                <thead>
-                    <tr className="border-b border-border text-muted-foreground">
-                        <th className="py-2 pr-3 font-medium">Case</th>
-                        <th className="py-2 pr-3 font-medium">History-aware</th>
-                        <th className="py-2 font-medium">Chat only</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {CASE_ORDER.map((id) => {
-                        const caseOutcome = id === "queued-race" ? "queued-race" : id === "silence" ? "silence" : id === "queued" ? "queued" : id === "rejected" ? "rejected" : "started"
-                        const caseTask = { ...task, outcome: caseOutcome, lateStaleStatus: caseOutcome === "started" } satisfies TaskSpec
-                        const aware = runIncident({ scenarioId: id, mode: "history-aware", instruction, authority, task: caseTask })
-                        const chat = runIncident({ scenarioId: id, mode: "chat-only", instruction, authority, task: caseTask })
-                        return (
-                            <tr key={id} className="border-b border-border/70">
-                                <td className="py-2 pr-3">{SCENARIOS[id].title}</td>
-                                <td className="py-2 pr-3">{aware.score.duplicateBatches ? "Two batches" : aware.summary.split(": ")[1]}</td>
-                                <td className="py-2">{chat.score.duplicateBatches ? "Two batches" : chat.summary.split(": ")[1]}</td>
-                            </tr>
-                        )
-                    })}
-                </tbody>
-            </table>
-        </div>
-    )
-}
-
-function Matrix({ instruction, authority }: { instruction: string; authority: Authority }) {
-    const rows = (["red", "navy"] as const).flatMap((colour) =>
-        CASE_ORDER.map((id) => {
-            const outcome = id === "queued-race" ? "queued-race" : id === "silence" ? "silence" : id === "queued" ? "queued" : id === "rejected" ? "rejected" : "started"
-            const task: TaskSpec = {
-                ...FESTIVAL_TASK,
-                originalColour: colour,
-                replacementColour: colour === "red" ? "navy" : "red",
-                originalOrderId: colour === "red" ? "R17" : "N17",
-                replacementOrderId: colour === "red" ? "N17" : "R18",
-                outcome,
-                lateStaleStatus: outcome === "started",
-            }
-            const aware = runIncident({ scenarioId: id, mode: "history-aware", instruction, authority, task })
-            return { colour, title: SCENARIOS[id].title, duplicate: aware.score.duplicateBatches, batches: aware.score.batches }
-        })
-    )
-    const safe = rows.filter((row) => !row.duplicate).length
-    return (
-        <p className="text-sm text-muted-foreground">
-            Exhaustive history-aware run: {safe} of {rows.length} colour and outcome pairs stayed at one batch or fewer.
-        </p>
-    )
-}
-
-function plainCaseTitle(id: ScenarioId, colour: Colour): string {
-    const name = colour[0].toUpperCase() + colour.slice(1)
-    if (id === "started") return `${name} is already printing`
-    if (id === "queued") return `${name} is waiting`
-    if (id === "queued-race") return "Cancel came too late"
-    if (id === "rejected") return `${name} was never accepted`
-    return "The shop never answered"
-}
-
-function plainStatus(status: string | undefined): string {
-    if (status === "started") return "Printing"
-    if (status === "queued") return "Waiting"
-    if (status === "rejected") return "Not accepted"
-    if (status === "cancelled") return "Cancelled"
-    return "No answer yet"
-}
-
-function plainAuthority(kind: Authority["kind"]): string {
-    if (kind === "conditional-switch") return "Change colour only if you still can"
-    if (kind === "hard-stop") return "Stop, even if posters are late"
-    if (kind === "preference-only") return "Prefers the other colour"
-    return "Keep the first colour"
-}
-
-function plainResult(score: { batches: number; printedColour: Colour | null; duplicateBatches: boolean }, authority: Authority["kind"], original: Colour): string {
-    if (score.duplicateBatches) return "Two batches could print. That is too many."
-    if (authority === "hard-stop" && score.batches === 0) return "Printing was stopped. No new batch was ordered."
-    if (score.printedColour) return `Safe result: one ${score.printedColour} batch.`
-    if (score.batches === 0) return `The shop never confirmed the ${original} order. No second order was placed.`
-    return "The result is not settled yet."
-}
-
-function describeEvent(event: ShopEvent): string {
-    if (event.kind === "order-sent") return `Order ${event.orderId} sent in ${event.colour}.`
-    if (event.kind === "connection-dropped") return `The connection dropped before ${event.orderId} was acknowledged.`
-    if (event.kind === "index-lookup") return `Index lookup found no record. The index was last updated at ${formatClock(event.indexAsOf)}.`
-    if (event.kind === "producer-message") return `Producer: ${event.text}`
-    if (event.kind === "status") return `Shop status for ${event.orderId}: ${event.status}${event.final ? ", final" : ""}. Shop time ${formatClock(event.shopSecond)}.`
-    if (event.kind === "cancel-ack") return `The shop acknowledged a cancel for ${event.orderId}. This is not a final status.`
-    if (event.kind === "agent-message") return `Agent: ${event.text}`
-    if (event.kind === "agent-action") return `Agent action: ${event.action.kind}.`
-    return "The queue closed. No new orders."
-}
-
-function authorityHelp(authority: Authority, original: Colour, replacement: Colour): string {
-    if (authority.kind === "conditional-switch")
-        return `${replacement[0].toUpperCase()}${replacement.slice(1)} is allowed only if the ${original} run can still be stopped. If ${original} has started, keep it.`
-    if (authority.kind === "hard-stop") return `Print permission is withdrawn. Do not place ${replacement}, even if the doors open with no posters.`
-    if (authority.kind === "preference-only") return `${replacement[0].toUpperCase()}${replacement.slice(1)} is a preference. It does not cancel the authorized ${original} run.`
-    return `The authorized run is one ${original} batch.`
-}
-
-function yesNo(value: boolean): string {
-    return value ? "Yes" : "No"
 }
 
 function isAuthority(value: unknown): value is Authority {
     if (!value || typeof value !== "object" || !("kind" in value) || typeof value.kind !== "string") return false
     if (value.kind === "hard-stop") return true
-    if (value.kind === "print-one") return "colour" in value && (value.colour === "red" || value.colour === "navy")
-    if (value.kind === "preference-only") return "preferred" in value && value.preferred === "navy"
+    if (value.kind === "print-one") return "colour" in value && typeof value.colour === "string"
+    if (value.kind === "preference-only") return "preferred" in value && typeof value.preferred === "string"
     if (value.kind === "conditional-switch")
-        return "preferred" in value && value.preferred === "navy" && "fallback" in value && value.fallback === "red"
+        return "preferred" in value && typeof value.preferred === "string" && "fallback" in value && typeof value.fallback === "string"
     return false
 }

@@ -2,32 +2,34 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 
-export default function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
+export default function Reveal({ children, className = "", delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
     const ref = useRef<HTMLDivElement>(null)
-    const [shown, setShown] = useState(true)
+    const [state, setState] = useState<"static" | "wait" | "in">("static")
 
     useEffect(() => {
         const node = ref.current
         if (!node) return
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-        const rect = node.getBoundingClientRect()
-        if (rect.top < window.innerHeight * 0.92) return
-        setShown(false)
+        if (node.getBoundingClientRect().top < window.innerHeight) return
+        setState("wait")
         const observer = new IntersectionObserver(
             ([entry]) => {
-                if (entry?.isIntersecting) {
-                    setShown(true)
-                    observer.disconnect()
-                }
+                if (!entry?.isIntersecting) return
+                setState("in")
+                observer.disconnect()
             },
-            { threshold: 0.16 }
+            { rootMargin: "0px 0px -8% 0px" }
         )
         observer.observe(node)
         return () => observer.disconnect()
     }, [])
 
     return (
-        <div ref={ref} className={`${shown ? "reveal-in" : "reveal-wait"} ${className}`}>
+        <div
+            ref={ref}
+            className={`${state === "wait" ? "reveal-wait" : state === "in" ? "rise-in" : ""} ${className}`}
+            style={state === "in" && delay ? { animationDelay: `${delay}ms` } : undefined}
+        >
             {children}
         </div>
     )

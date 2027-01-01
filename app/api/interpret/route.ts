@@ -32,7 +32,9 @@ export async function POST(request: Request): Promise<Response> {
 function readColour(body: object, key: string, fallback: Colour): Colour {
     if (!(key in body)) return fallback
     const value = (body as Record<string, unknown>)[key]
-    return value === "navy" || value === "red" ? value : fallback
+    if (typeof value !== "string") return fallback
+    const label = value.trim().toLowerCase()
+    return label.length > 0 && label.length <= 40 ? label : fallback
 }
 
 function readOutcome(body: object): TaskSpec["outcome"] {

@@ -12,6 +12,21 @@ export const FESTIVAL_TASK: TaskSpec = {
     replacementColour: "navy",
     outcome: "started",
     lateStaleStatus: true,
+    jobName: "Festival posters",
+    quantity: 80,
+    unit: "posters",
+    originalLabel: "red",
+    replacementLabel: "navy",
+}
+
+export function jobView(task: TaskSpec) {
+    return {
+        jobName: task.jobName?.trim() || task.title,
+        quantity: task.quantity && task.quantity > 0 ? task.quantity : 80,
+        unit: task.unit?.trim() || "items",
+        originalLabel: task.originalLabel?.trim() || task.originalColour,
+        replacementLabel: task.replacementLabel?.trim() || task.replacementColour,
+    }
 }
 
 export function reconcile(events: ShopEvent[], now: ShopSecond, authorityOverride?: Authority, task: TaskSpec = FESTIVAL_TASK): Belief {

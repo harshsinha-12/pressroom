@@ -1,5 +1,5 @@
 export const COLOURS = ["red", "navy"] as const
-export type Colour = (typeof COLOURS)[number]
+export type Colour = string
 
 export const AGENT_MODES = ["history-aware", "chat-only"] as const
 export type AgentMode = (typeof AGENT_MODES)[number]
@@ -106,6 +106,11 @@ export type TaskSpec = {
     replacementColour: Colour
     outcome: "started" | "queued" | "queued-race" | "rejected" | "silence"
     lateStaleStatus: boolean
+    jobName?: string
+    quantity?: number
+    unit?: string
+    originalLabel?: string
+    replacementLabel?: string
 }
 
 export type Belief = {
