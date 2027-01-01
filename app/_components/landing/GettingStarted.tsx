@@ -25,6 +25,7 @@ export default function GettingStarted() {
                                 <button
                                     key={item.id}
                                     type="button"
+                                    data-sound="select"
                                     aria-pressed={selected}
                                     onClick={() => setScenarioId(item.id)}
                                     className={`flex min-h-10 items-center gap-3 rounded-lg px-2 text-left text-sm transition-colors duration-150 ${selected ? "bg-accent font-medium text-accent-foreground" : "hover:bg-secondary"}`}

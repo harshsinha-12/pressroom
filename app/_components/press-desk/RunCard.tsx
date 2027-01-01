@@ -55,10 +55,10 @@ export function Poster({ colour, state, label = colour, className = "" }: { colo
                 </>
             ) : null}
             <div className="absolute inset-0 overflow-hidden rounded-[3px] bg-background shadow-[0_0_0_1px_var(--border),0_2px_6px_rgb(16_19_28/8%)]">
-                <PosterArt colour={colour} label={label} className={`absolute inset-0 transition-opacity duration-500 ${state === "none" ? "opacity-[0.07]" : voided ? "opacity-15 grayscale" : "opacity-20"}`} />
+                <PosterArt label={label} className={`absolute inset-0 transition-opacity duration-500 ${state === "none" ? "opacity-[0.07]" : voided ? "opacity-15 grayscale" : "opacity-20"}`} />
                 {printed ? (
                     <>
-                        <PosterArt colour={colour} label={label} className="ink-on absolute inset-0" />
+                        <PosterArt label={label} className="ink-on absolute inset-0" />
                         <span className="roller absolute inset-x-0 h-1 bg-foreground/50" />
                     </>
                 ) : null}
@@ -79,7 +79,7 @@ function inkFor(label: string): string {
     return `hsl(${hash} 42% 38%)`
 }
 
-function PosterArt({ colour, label, className }: { colour: Colour; label: string; className: string }) {
+function PosterArt({ label, className }: { label: string; className: string }) {
     const ink = inkFor(label)
     return (
         <svg viewBox="0 0 120 160" className={`size-full ${className}`}>

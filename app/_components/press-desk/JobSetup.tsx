@@ -25,7 +25,7 @@ export default function JobSetup({
     const set = (patch: Partial<JobFields>) => onChange({ ...job, ...patch })
 
     return (
-        <section aria-labelledby="job-heading" className="mt-6 rounded-2xl border bg-background p-4 sm:p-5">
+        <section aria-labelledby="job-heading" className="mt-6 rounded-2xl border bg-background p-4 shadow-[0_1px_2px_rgb(16_19_28/4%)] sm:p-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h2 id="job-heading" className="text-sm font-semibold">
@@ -38,9 +38,10 @@ export default function JobSetup({
                         <button
                             key={sample.id}
                             type="button"
+                            data-sound="select"
                             aria-pressed={sampleId === sample.id}
                             onClick={() => onSample(sample.id)}
-                            className={`rounded-full border px-3 py-1.5 text-sm ${sampleId === sample.id ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-secondary"}`}
+                            className={`pressable rounded-full border px-3 py-1.5 text-sm ${sampleId === sample.id ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-secondary"}`}
                         >
                             {sample.task.jobName}
                         </button>
@@ -54,19 +55,33 @@ export default function JobSetup({
                 <Field
                     label="Quantity"
                     value={String(job.quantity)}
+                    inputMode="numeric"
                     onChange={(value) => set({ quantity: Math.max(1, Number(value) || 1) })}
                 />
                 <Field label="Unit" value={job.unit} onChange={(unit) => set({ unit })} />
             </div>
+            <p className="mt-3 text-sm text-muted-foreground">
+                {job.quantity} {job.unit}: {job.originalLabel} first, {job.replacementLabel} only if the first run can still stop.
+            </p>
         </section>
     )
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function Field({
+    label,
+    value,
+    onChange,
+    inputMode,
+}: {
+    label: string
+    value: string
+    onChange: (value: string) => void
+    inputMode?: "numeric"
+}) {
     return (
         <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium">{label}</span>
-            <Input value={value} onChange={(event) => onChange(event.target.value)} />
+            <Input value={value} inputMode={inputMode} onChange={(event) => onChange(event.target.value)} />
         </label>
     )
 }

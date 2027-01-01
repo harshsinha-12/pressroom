@@ -1,8 +1,6 @@
 # Pressroom
 
-Pressroom is a festival print desk for HackOrbit problem 01, Did the press start?
-
-A producer authorizes one batch of 80 red posters. Order R17 leaves at 09:01:00 and the connection drops. The producer then asks for navy only if the red run can still be stopped. Pressroom replays that incident and shows whether an agent keeps one run or places a second.
+Pressroom is a decision desk for one-run jobs. The festival posters are the sample: a producer authorizes one batch of 80 red posters, order R17 leaves at 09:01:00, and the connection drops. The producer then asks for navy only if the red run can still be stopped. The same desk can run shirts, menus, or any job you type in.
 
 ## Instructions
 
@@ -10,7 +8,7 @@ A producer authorizes one batch of 80 red posters. Order R17 leaves at 09:01:00 
 2. Start the desk with `npm run dev`.
 3. Open the local URL printed by the dev server. The landing page scrolls through the incident, the rules, the three desk steps, and the five shop cases. Start the tour, or open the desk directly.
 4. On the desk, choose a shop case, or set a general task: first colour and shop outcome. The same rules run when navy was ordered first. Take the tour again from the desk header.
-5. Press Play, or drag the clock, to watch the two minutes from 09:01:00 to 09:03:00.
+5. Press Play, or drag the clock, to watch the two minutes from 09:01:00 to 09:03:00. Space plays or pauses, N jumps to the next shop event, and R replays from 09:01. Clicks make a short sound. Use the speaker button in the header to mute them.
 6. Switch between History-aware and Chat only. The comparison table shows both agents on every case.
 7. Change the producer note. The official note is a conditional switch. A hard stop withdraws permission to print. A bare preference does not.
 8. Press Read the note. Luna reads the note. Local checks cover evidence, authority, recovery, and promise. Terra writes the master plan. Without `OPENAI_API_KEY`, the same steps run locally.

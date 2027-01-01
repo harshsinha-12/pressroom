@@ -76,12 +76,16 @@ export default function HeroDemo() {
     return (
         <div ref={ref} className="window-shadow overflow-clip rounded-2xl border bg-background text-left" role="group" aria-label="Live replay of the desk">
             <div className="flex h-12 items-center justify-between gap-3 border-b px-3 sm:px-4">
-                <p className="text-sm font-medium">
+                <p className="flex items-center gap-2 text-sm font-medium">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-safe-soft px-2 py-0.5 text-xs font-medium text-safe">
+                        <span className="size-1.5 rounded-full bg-safe pulse-dot" />
+                        Live
+                    </span>
                     Festival posters <span className="ml-1 font-normal text-muted-foreground max-sm:hidden">Order R17</span>
                 </p>
                 <div className="flex items-center gap-3">
                     <span className="font-mono text-sm tabular-nums">{formatClock(shopSecond(second))}</span>
-                    <Button type="button" variant="outline" size="icon" aria-label={playing ? "Pause the replay" : "Play the replay"} onClick={() => setPlaying(!playing)}>
+                    <Button type="button" variant="outline" size="icon" data-sound="play" aria-label={playing ? "Pause the replay" : "Play the replay"} onClick={() => setPlaying(!playing)}>
                         {playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="fill-current" />}
                     </Button>
                 </div>
@@ -94,6 +98,7 @@ export default function HeroDemo() {
                             <button
                                 key={item.id}
                                 type="button"
+                                data-sound="select"
                                 aria-pressed={selected}
                                 onClick={() => handleCase(item.id)}
                                 className={`min-h-9 rounded-lg px-2.5 text-left text-[0.8125rem] transition-colors duration-200 lg:min-h-10 lg:text-sm ${selected ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}

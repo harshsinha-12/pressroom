@@ -1,16 +1,18 @@
 "use client"
 
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { MenuIcon, XIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { SoundToggle } from "@/app/_components/sound"
 
 const LINKS = [
-    { href: "/#incident", label: "Product" },
-    { href: "/#rules", label: "Rules" },
-    { href: "/#how", label: "How it works" },
-    { href: "/#architecture", label: "Architecture" },
-    { href: "/#cases", label: "Cases" },
+    { href: "/#incident", id: "incident", label: "Product" },
+    { href: "/#rules", id: "rules", label: "Rules" },
+    { href: "/#how", id: "how", label: "How it works" },
+    { href: "/#architecture", id: "architecture", label: "Architecture" },
+    { href: "/#cases", id: "cases", label: "Cases" },
 ]
 
 export function Logo() {
@@ -28,10 +30,27 @@ export function Logo() {
 /** The desk passes onStartTour because a link to /desk?tour=1 does nothing when that page is already open. */
 export default function SiteHeader({ onStartTour }: { onStartTour?: () => void }) {
     const desk = onStartTour !== undefined
+    const pathname = usePathname()
     const [open, setOpen] = useState(false)
+    const [active, setActive] = useState("")
     const ref = useRef<HTMLElement>(null)
     const toggleRef = useRef<HTMLButtonElement>(null)
     const menuLinks = [...LINKS, desk ? { href: "/", label: "Home" } : { href: "/desk", label: "Open app" }]
+
+    useEffect(() => {
+        if (pathname !== "/") return
+        const nodes = LINKS.map((link) => document.getElementById(link.id)).filter((node): node is HTMLElement => node !== null)
+        if (nodes.length === 0) return
+        const observer = new IntersectionObserver(
+            (entries) => {
+                const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+                if (visible?.target.id) setActive(visible.target.id)
+            },
+            { rootMargin: "-30% 0px -55% 0px", threshold: [0.15, 0.4, 0.7] }
+        )
+        for (const node of nodes) observer.observe(node)
+        return () => observer.disconnect()
+    }, [pathname])
 
     useEffect(() => {
         if (!open) return
@@ -58,13 +77,22 @@ export default function SiteHeader({ onStartTour }: { onStartTour?: () => void }
                     <Logo />
                 </Link>
                 <nav aria-label="Main" className="hidden items-center gap-1 text-sm text-muted-foreground md:flex">
-                    {LINKS.map((link) => (
-                        <Link key={link.href} href={link.href} className="rounded-md px-3 py-1.5 transition-colors hover:bg-secondary hover:text-foreground">
-                            {link.label}
-                        </Link>
-                    ))}
+                    {LINKS.map((link) => {
+                        const current = pathname === "/" && active === link.id
+                        return (
+                            <Link
+                                key={link.href}
+                                href={link.href}
+                                aria-current={current ? "location" : undefined}
+                                className={`rounded-md px-3 py-1.5 transition-colors hover:bg-secondary hover:text-foreground ${current ? "bg-secondary font-medium text-foreground" : ""}`}
+                            >
+                                {link.label}
+                            </Link>
+                        )
+                    })}
                 </nav>
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex items-center justify-end gap-1.5">
+                    <SoundToggle />
                     <Link href={desk ? "/" : "/desk"} className={`${buttonVariants({ variant: "ghost", size: "lg" })} max-md:hidden`}>
                         {desk ? "Home" : "Open app"}
                     </Link>

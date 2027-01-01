@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { HARD_STOP_INSTRUCTION } from "@/app/_lib/configs/pressroom"
 import { AGENT_MODES } from "@/app/_lib/declarations/pressroom"
-import type { AgentMode, Authority, Colour, IncidentResult, ScenarioId, ShopEvent, TaskSpec } from "@/app/_lib/declarations/pressroom"
+import type { AgentMode, Authority, IncidentResult, ScenarioId, ShopEvent, TaskSpec } from "@/app/_lib/declarations/pressroom"
 import { formatClock } from "@/app/_lib/pressroom/clock"
 import { FESTIVAL_TASK, jobView } from "@/app/_lib/pressroom/reconcile"
 import { runIncident } from "@/app/_lib/pressroom/run-incident"

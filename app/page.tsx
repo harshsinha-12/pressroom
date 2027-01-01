@@ -29,12 +29,18 @@ export default function Home() {
     return (
         <div className="min-h-full bg-background">
             <SiteHeader />
-            <main>
+            <main id="main">
                 <section className="mx-auto w-full max-w-7xl px-4 pt-12 pb-20 md:px-8 md:pt-20 md:pb-28">
                     <div className="grid items-end gap-x-16 gap-y-6 lg:grid-cols-[1.25fr_1fr]">
-                        <h1 className="rise-in text-[2.625rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[4.25rem]">
-                            Change a job only if the first run can still stop.
-                        </h1>
+                        <div>
+                            <p className="rise-in mb-4 inline-flex items-center gap-2 rounded-full border bg-surface px-3 py-1 text-sm text-muted-foreground">
+                                <span className="size-1.5 rounded-full bg-primary" />
+                                One-run jobs, from posters to shirts
+                            </p>
+                            <h1 className="rise-in text-[2.625rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[4.25rem]">
+                                Change a job only if the first run can still stop.
+                            </h1>
+                        </div>
                         <div className="rise-in lg:pb-1.5" style={{ animationDelay: "80ms" }}>
                             <p className="max-w-xl text-lg leading-7 text-muted-foreground">
                                 Pressroom is for any one-run job. You set what was ordered, what someone wants instead, and the rule. The festival posters are only the sample.
@@ -48,6 +54,11 @@ export default function Home() {
                                     Open the app
                                 </Link>
                             </div>
+                            <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                                <li>One batch</li>
+                                <li>Shop time, not arrival time</li>
+                                <li>AI only when you read the note</li>
+                            </ul>
                         </div>
                     </div>
                     <div className="rise-in mt-10 md:mt-14" style={{ animationDelay: "160ms" }}>
@@ -163,6 +174,7 @@ export default function Home() {
                                             <Link
                                                 href={`/desk?case=${row.id}`}
                                                 aria-label={`Run the case: ${row.title}`}
+                                                data-sound="select"
                                                 className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-primary after:absolute after:inset-0"
                                             >
                                                 Run it
@@ -200,10 +212,21 @@ export default function Home() {
                 </section>
             </main>
             <footer className="border-t">
-                <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between md:px-8">
+                <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 text-sm text-muted-foreground md:flex-row md:items-center md:justify-between md:px-8">
                     <span className="text-foreground">
                         <Logo />
                     </span>
+                    <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
+                        <Link href="/#rules" className="hover:text-foreground">
+                            Rules
+                        </Link>
+                        <Link href="/#architecture" className="hover:text-foreground">
+                            Architecture
+                        </Link>
+                        <Link href="/desk" className="hover:text-foreground">
+                            Open the desk
+                        </Link>
+                    </nav>
                     <p>One batch. Shop time. No second run on a guess.</p>
                 </div>
             </footer>
@@ -213,20 +236,20 @@ export default function Home() {
 
 function Architecture() {
     const steps = [
-        { name: "Job note", detail: "The desk sends the note, the first option, the replacement, and the shop result." },
-        { name: "Luna", detail: "The sub agent reads the note and says whether the change is allowed." },
-        { name: "Local checks", detail: "Evidence, authority, recovery, and promise checks stay in the app. They do not call a model." },
-        { name: "Terra", detail: "The master agent reads those reports and writes the plan the desk will follow." },
-        { name: "Desk", detail: "The careful agent uses shop time and that plan. A safe result is one batch." },
+        { name: "Job note", ai: false, detail: "The desk sends the note, the first option, the replacement, and the shop result." },
+        { name: "Luna", ai: true, detail: "The sub agent reads the note and says whether the change is allowed." },
+        { name: "Local checks", ai: false, detail: "Evidence, authority, recovery, and promise checks stay in the app." },
+        { name: "Terra", ai: true, detail: "The master agent reads those reports and writes the plan the desk will follow." },
+        { name: "Desk", ai: false, detail: "The careful agent uses shop time and that plan. A safe result is one batch." },
     ]
     return (
-        <ol className="grid gap-3">
+        <ol className="grid gap-3 lg:grid-cols-5">
             {steps.map((step, index) => (
-                <li key={step.name} className="grid gap-2 rounded-2xl border bg-background px-5 py-4 md:grid-cols-[8rem_1fr] md:items-baseline">
-                    <p className="text-sm font-semibold text-primary">
-                        {index + 1}. {step.name}
-                    </p>
-                    <p className="text-sm leading-6 text-muted-foreground">{step.detail}</p>
+                <li key={step.name} className={`lift relative flex h-full flex-col rounded-2xl border p-5 ${step.ai ? "border-primary/25 bg-accent" : "bg-background"}`}>
+                    <p className="text-xs font-medium text-muted-foreground">Step {index + 1}</p>
+                    <p className="mt-2 text-lg font-semibold tracking-tight">{step.name}</p>
+                    <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{step.detail}</p>
+                    <p className={`mt-4 text-xs font-semibold ${step.ai ? "text-primary" : "text-muted-foreground"}`}>{step.ai ? "AI call" : "Local rule"}</p>
                 </li>
             ))}
         </ol>
@@ -244,7 +267,7 @@ function SectionHeading({ title, children }: { title: string; children: React.Re
 
 function Rule({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
     return (
-        <article className="flex h-full flex-col justify-between gap-10 rounded-2xl border bg-background p-6 md:p-8">
+        <article className="lift flex h-full flex-col justify-between gap-10 rounded-2xl border bg-background p-6 md:p-8">
             <div>
                 <h3 className="text-xl font-semibold tracking-[-0.02em]">{title}</h3>
                 <p className="mt-2 max-w-lg text-base leading-6 text-muted-foreground">{body}</p>

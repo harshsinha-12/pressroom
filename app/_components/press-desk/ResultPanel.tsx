@@ -1,5 +1,5 @@
 import { AlertTriangleIcon, CheckIcon, ClockIcon, MinusIcon } from "lucide-react"
-import type { Authority, Colour, Score } from "@/app/_lib/declarations/pressroom"
+import type { Authority, Score } from "@/app/_lib/declarations/pressroom"
 import { ORDER_SENT_SECOND, QUEUE_CLOSE_SECOND } from "@/app/_lib/configs/pressroom"
 import { plainResult, yesNo } from "@/app/_components/press-desk/desk-copy"
 
@@ -53,7 +53,7 @@ export default function ResultPanel({
                 <span className={`pop-in grid size-8 place-items-center rounded-full ${badge}`}>
                     <Icon className="size-4" aria-hidden="true" />
                 </span>
-                <p className="mt-3 text-xl leading-6 font-semibold tracking-tight text-balance">
+                <p className={`mt-3 text-xl leading-6 font-semibold tracking-tight text-balance ${tone === "safe" ? "text-safe" : tone === "bad" ? "text-destructive" : ""}`}>
                     {closed ? plainResult(score, authority, original, printed) : "Not settled yet."}
                 </p>
                 <p className="mt-2 text-sm leading-5 text-muted-foreground">

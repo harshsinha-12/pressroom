@@ -1,4 +1,4 @@
-import type { AgentMode, Authority, Colour, ScenarioId, Score, ShopEvent } from "@/app/_lib/declarations/pressroom"
+import type { AgentMode, Authority, ScenarioId, Score, ShopEvent } from "@/app/_lib/declarations/pressroom"
 import { formatClock } from "@/app/_lib/pressroom/clock"
 
 export const CASE_ORDER: ScenarioId[] = ["started", "queued", "queued-race", "rejected", "silence"]

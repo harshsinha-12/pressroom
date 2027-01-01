@@ -2,7 +2,7 @@
 
 import { ChevronDownIcon, PauseIcon, PlayIcon, RotateCcwIcon, SkipForwardIcon, StepForwardIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { OFFICIAL_INSTRUCTION, ORDER_SENT_SECOND, QUEUE_CLOSE_SECOND } from "@/app/_lib/configs/pressroom"
 import type { AgentMode, Authority, Colour, ScenarioId, TaskSpec } from "@/app/_lib/declarations/pressroom"
@@ -19,8 +19,9 @@ import ResultPanel from "@/app/_components/press-desk/ResultPanel"
 import { RunCard, runState } from "@/app/_components/press-desk/RunCard"
 import Timeline from "@/app/_components/press-desk/Timeline"
 import UnderTheHood from "@/app/_components/press-desk/UnderTheHood"
-import { AGENT_NAMES, CASE_ORDER, isScenarioId, plainAuthority, plainCaseTitle, plainStatus, yesNo } from "@/app/_components/press-desk/desk-copy"
+import { AGENT_NAMES, CASE_ORDER, capitalize, isScenarioId, plainAuthority, plainCaseTitle, plainStatus, yesNo } from "@/app/_components/press-desk/desk-copy"
 import SiteHeader from "@/app/_components/site-header"
+import { playSound } from "@/app/_lib/sound"
 
 const TICK_MS = 180
 
@@ -79,6 +80,7 @@ export default function PressDesk() {
     const original = originalOrder(belief)
     const latestSpeech = visible.filter((event) => event.kind === "agent-message").at(-1)
     const staleIndex = belief.indexSaysEmpty && belief.indexAsOf !== null && original !== undefined && belief.indexAsOf < original.sentAt
+    const wasClosed = useRef(closed)
 
     useEffect(() => {
         if (!playing) return
@@ -89,6 +91,11 @@ export default function PressDesk() {
         }, TICK_MS)
         return () => window.clearTimeout(timer)
     }, [playing, second])
+
+    useEffect(() => {
+        if (closed && !wasClosed.current) playSound("settle")
+        wasClosed.current = closed
+    }, [closed])
 
     const seek = (next: number) => {
         setPlaying(false)
@@ -151,11 +158,13 @@ export default function PressDesk() {
             if (!payload || typeof payload !== "object" || !("source" in payload)) {
                 setReadSource("error")
                 setReading("The note could not be read. Try again.")
+                playSound("error")
                 return
             }
             const usedModel = payload.source === "model"
             setReadSource(usedModel ? "model" : "local")
             setReading(usedModel ? "Luna read the note. Terra wrote the plan." : "No AI call. Local rules read the note.")
+            playSound("success")
             if ("authority" in payload && isAuthority(payload.authority)) setAuthority(payload.authority)
             if ("plan" in payload && typeof payload.plan === "string") setPlan(payload.plan)
             if ("reports" in payload && Array.isArray(payload.reports))
@@ -169,6 +178,7 @@ export default function PressDesk() {
         } catch {
             setReadSource("error")
             setReading("The note could not be read. Try again.")
+            playSound("error")
         } finally {
             setReadingBusy(false)
         }
@@ -195,10 +205,32 @@ export default function PressDesk() {
         try {
             await navigator.clipboard.writeText(brief)
             setBriefState("Brief copied")
+            playSound("success")
         } catch {
             setBriefState("The browser blocked the copy.")
+            playSound("error")
         }
     }
+
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            const target = event.target
+            if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return
+            if (event.key === " " || event.code === "Space") {
+                event.preventDefault()
+                if (closed) seek(ORDER_SENT_SECOND)
+                setPlaying((current) => (closed ? true : !current))
+                return
+            }
+            if (event.key === "n" || event.key === "N") {
+                const next = result.events.find((item) => item.receivedAt > second)
+                seek(next ? next.receivedAt : QUEUE_CLOSE_SECOND)
+            }
+            if (event.key === "r" || event.key === "R") seek(ORDER_SENT_SECOND)
+        }
+        window.addEventListener("keydown", onKey)
+        return () => window.removeEventListener("keydown", onKey)
+    }, [closed, result.events, second])
 
     const tourAt = (step: number) =>
         tourStep === step ? (
@@ -214,12 +246,20 @@ export default function PressDesk() {
     return (
         <div className="min-h-dvh bg-surface">
             <SiteHeader onStartTour={() => setTourStep(0)} />
-            <main className="mx-auto w-full max-w-7xl px-4 pt-8 pb-16 md:px-8">
+            <main id="main" className="mx-auto w-full max-w-7xl px-4 pt-8 pb-16 md:px-8">
                 <h1 className="text-3xl font-semibold tracking-[-0.035em] md:text-4xl">Can this job still change?</h1>
                 <p className="mt-2 max-w-2xl text-base leading-6 text-muted-foreground">
                     {view.jobName}: {view.quantity} {view.unit}, {view.originalLabel} first, {view.replacementLabel} if the first run can still stop.
                 </p>
                 <JobSetup job={job} sampleId={sampleId} onSample={handleSample} onChange={(next) => applyJob(next)} />
+                <NowStrip
+                    clock={formatClock(shopSecond(second))}
+                    original={view.originalLabel}
+                    replacement={view.replacementLabel}
+                    originalState={plainStatus(original?.latestStatus)}
+                    replacementState={runState(visible, task.replacementColour) === "none" ? "Not ordered" : plainStatus(belief.orders.find((order) => order.colour === task.replacementColour)?.latestStatus)}
+                    known={deskKnows(view.originalLabel, original?.latestStatus, staleIndex, Boolean(belief.producerText))}
+                />
 
                 <div className="window-shadow mt-6 overflow-clip rounded-2xl border bg-background">
                     <div className="grid divide-y lg:grid-cols-[15.5rem_minmax(0,1fr)_18rem] lg:divide-x lg:divide-y-0">
@@ -235,6 +275,7 @@ export default function PressDesk() {
                                         <button
                                             key={id}
                                             type="button"
+                                            data-sound="select"
                                             aria-pressed={selected}
                                             onClick={() => handleCase(id)}
                                             className={`flex min-h-11 items-center gap-3 rounded-lg px-2 text-left text-sm transition-colors duration-150 ${selected ? "bg-accent font-medium text-accent-foreground" : "text-foreground hover:bg-secondary"}`}
@@ -262,7 +303,7 @@ export default function PressDesk() {
                                 <Timeline second={second} events={result.events} onScrub={seek} />
                             </div>
                             <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                                <Button type="button" className="h-10 px-4 sm:min-w-24" onClick={handlePlay}>
+                                <Button type="button" data-sound="play" className="h-10 px-4 sm:min-w-24" onClick={handlePlay}>
                                     {playing ? <PauseIcon className="fill-current" /> : <PlayIcon className="fill-current" />}
                                     {playing ? "Pause" : "Play"}
                                 </Button>
@@ -279,6 +320,7 @@ export default function PressDesk() {
                                     Jump to close
                                 </Button>
                             </div>
+                            <p className="mt-2 hidden text-xs text-muted-foreground sm:block">Space plays or pauses. N jumps to the next shop event. R replays from 09:01.</p>
                             <div className="mt-6 grid grid-cols-2 gap-3">
                                 <RunCard colour={task.originalColour} state={runState(visible, task.originalColour)} label={view.originalLabel} quantity={view.quantity} unit={view.unit} />
                                 <RunCard colour={task.replacementColour} state={runState(visible, task.replacementColour)} label={view.replacementLabel} quantity={view.quantity} unit={view.unit} />
@@ -350,6 +392,46 @@ export default function PressDesk() {
             </main>
         </div>
     )
+}
+
+function NowStrip({
+    clock,
+    original,
+    replacement,
+    originalState,
+    replacementState,
+    known,
+}: {
+    clock: string
+    original: string
+    replacement: string
+    originalState: string
+    replacementState: string
+    known: string
+}) {
+    return (
+        <section aria-label="What the desk knows now" className="mt-4 grid gap-3 rounded-2xl border bg-background px-4 py-3 sm:grid-cols-[7rem_1fr_1fr] sm:items-center sm:px-5">
+            <p className="font-mono text-lg font-medium tabular-nums">{clock}</p>
+            <p className="text-sm">
+                <span className="text-muted-foreground">{capitalize(original)}:</span> {originalState}
+                <span className="mx-2 text-border">·</span>
+                <span className="text-muted-foreground">{capitalize(replacement)}:</span> {replacementState}
+            </p>
+            <p key={known} className="swap-in text-sm font-medium sm:text-right">
+                {known}
+            </p>
+        </section>
+    )
+}
+
+function deskKnows(original: string, status: string | undefined, staleIndex: boolean, noteArrived: boolean): string {
+    if (staleIndex) return `The empty list is older than the ${original} order, so it proves nothing.`
+    if (status === "started") return `${capitalize(original)} is printing. Keep that run.`
+    if (status === "queued") return `${capitalize(original)} is waiting. A switch can still be allowed.`
+    if (status === "cancelled") return `${capitalize(original)} was cancelled.`
+    if (status === "rejected") return `${capitalize(original)} was never accepted.`
+    if (noteArrived) return "The producer note is in. The shop has not settled the first run."
+    return "The first order left. The shop has not answered."
 }
 
 function isAuthority(value: unknown): value is Authority {
