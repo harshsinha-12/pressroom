@@ -21,6 +21,8 @@ npm install
 npm run dev
 ```
 
+The desk works without an API key. `POST /api/interpret` reads the producer note with a local classifier. If `OPENAI_API_KEY` is set, the same route asks the model, and the desk uses that reading for the decision. If the model call fails, the desk keeps the local reading.
+
 ## Checks
 
 ```bash
