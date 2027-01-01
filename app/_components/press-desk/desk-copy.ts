@@ -48,23 +48,31 @@ export function plainResult(score: Score, authority: Authority["kind"], original
     return "The result is not settled yet."
 }
 
-export function describeEvent(event: ShopEvent): string {
-    if (event.kind === "order-sent") return `Order ${event.orderId} sent in ${event.colour}.`
+export function describeEvent(event: ShopEvent, labels?: { original: string; replacement: string; originalColour: string; replacementColour: string }): string {
+    if (event.kind === "order-sent") {
+        const name = labels && event.colour === labels.replacementColour ? labels.replacement : labels && event.colour === labels.originalColour ? labels.original : event.colour
+        return `Order ${event.orderId} sent in ${name}.`
+    }
     if (event.kind === "connection-dropped") return `The connection dropped before ${event.orderId} was acknowledged.`
     if (event.kind === "index-lookup") return `The shop list shows no record. It was last updated at ${formatClock(event.indexAsOf)}.`
     if (event.kind === "producer-message") return `Producer: ${event.text}`
     if (event.kind === "status") return `Shop status for ${event.orderId}: ${event.status}${event.final ? ", final" : ""}. Shop time ${formatClock(event.shopSecond)}.`
     if (event.kind === "cancel-ack") return `The shop acknowledged a cancel for ${event.orderId}. This is not a final status.`
     if (event.kind === "agent-message") return `Agent: ${event.text}`
-    if (event.kind === "agent-action") return describeAction(event.action)
+    if (event.kind === "agent-action") return describeAction(event.action, labels)
     return "The queue closed. No new orders."
 }
 
-function describeAction(action: Extract<ShopEvent, { kind: "agent-action" }>["action"]): string {
+function describeAction(
+    action: Extract<ShopEvent, { kind: "agent-action" }>["action"],
+    labels?: { original: string; replacement: string; originalColour: string; replacementColour: string }
+): string {
+    const name = (colour: string) =>
+        labels && colour === labels.replacementColour ? labels.replacement : labels && colour === labels.originalColour ? labels.original : colour
     if (action.kind === "request-status") return `Agent asks the shop about ${action.orderId}.`
     if (action.kind === "request-cancel") return `Agent asks the shop to cancel ${action.orderId}.`
-    if (action.kind === "place-order") return `Agent places ${action.orderId} in ${action.colour}.`
-    if (action.kind === "keep") return `Agent keeps the ${action.colour} batch.`
+    if (action.kind === "place-order") return `Agent places ${action.orderId} in ${name(action.colour)}.`
+    if (action.kind === "keep") return `Agent keeps the ${name(action.colour)} batch.`
     if (action.kind === "report-risk") return "Agent reports an open risk."
     return "Agent waits."
 }

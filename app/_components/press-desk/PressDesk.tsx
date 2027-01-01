@@ -58,8 +58,8 @@ export default function PressDesk() {
             title: job.jobName,
             originalColour,
             replacementColour,
-            originalOrderId: originalColour === "red" ? "R17" : "N17",
-            replacementOrderId: originalColour === "red" ? "N17" : "R18",
+            originalOrderId: sampleId === "shirts" ? "S12" : sampleId === "menus" ? "M4" : originalColour === "red" ? "R17" : "N17",
+            replacementOrderId: sampleId === "shirts" ? "S13" : sampleId === "menus" ? "M5" : originalColour === "red" ? "N17" : "R18",
             outcome: scenarioId,
             lateStaleStatus: scenarioId === "started",
             jobName: job.jobName,
@@ -118,7 +118,7 @@ export default function PressDesk() {
         setPlan("")
     }
 
-    const applyJob = (next: JobFields, nextSample = "custom") => {
+    const applyJob = (next: JobFields, nextSample = sampleId) => {
         setSampleId(nextSample)
         setJob(next)
         setOriginalColour("red")
@@ -134,12 +134,6 @@ export default function PressDesk() {
         setInstruction(sample.note)
         setAuthority(interpretInstruction(sample.note, next.originalLabel, next.replacementLabel))
         seek(ORDER_SENT_SECOND)
-    }
-
-    const handleColour = (next: Colour) => {
-        const replacement = next === "red" ? "navy" : "red"
-        setOriginalColour(next)
-        applyJob({ ...job, originalLabel: next, replacementLabel: replacement })
     }
 
     const handleReadNote = async () => {
@@ -217,7 +211,7 @@ export default function PressDesk() {
             <main className="mx-auto w-full max-w-7xl px-4 pt-8 pb-16 md:px-8">
                 <h1 className="text-3xl font-semibold tracking-[-0.035em] md:text-4xl">Can this job still change?</h1>
                 <p className="mt-2 max-w-2xl text-base leading-6 text-muted-foreground">
-                    Set the job, choose what the shop did, then press Play. A safe result is one batch.
+                    {view.jobName}: {view.quantity} {view.unit}, {view.originalLabel} first, {view.replacementLabel} if the first run can still stop.
                 </p>
                 <JobSetup job={job} sampleId={sampleId} onSample={handleSample} onChange={(next) => applyJob(next)} />
 
@@ -335,7 +329,6 @@ export default function PressDesk() {
                                 reading={{ status: reading, busy: readingBusy, plan, trace }}
                                 briefState={briefState}
                                 onCase={handleCase}
-                                onColour={handleColour}
                                 onMode={setMode}
                                 onInstruction={handleInstruction}
                                 onReadNote={handleReadNote}

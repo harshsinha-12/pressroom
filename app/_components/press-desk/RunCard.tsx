@@ -68,23 +68,34 @@ export function Poster({ colour, state, label = colour, className = "" }: { colo
     )
 }
 
+function inkFor(label: string): string {
+    const name = label.trim().toLowerCase()
+    if (name === "red" || name === "black") return name === "black" ? "#1c1c1c" : "var(--ink-red)"
+    if (name === "navy" || name === "white") return name === "white" ? "#d9dde6" : "var(--ink-navy)"
+    if (name === "cream") return "#e7d7b8"
+    if (name === "kraft") return "#b08968"
+    let hash = 0
+    for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 360
+    return `hsl(${hash} 42% 38%)`
+}
+
 function PosterArt({ colour, label, className }: { colour: Colour; label: string; className: string }) {
-    const ink = colour === "red" ? "var(--ink-red)" : "var(--ink-navy)"
+    const ink = inkFor(label)
     return (
         <svg viewBox="0 0 120 160" className={`size-full ${className}`}>
             <rect width="120" height="160" fill={ink} />
-            <g fill="none" stroke="#fff" strokeWidth="1.5">
-                <circle cx="78" cy="62" r="20" fill="#fff" stroke="none" />
+            <g fill="none" stroke={label.trim().toLowerCase() === "white" || label.trim().toLowerCase() === "cream" ? "#1c1c1c" : "#fff"} strokeWidth="1.5">
+                <circle cx="78" cy="62" r="20" fill={label.trim().toLowerCase() === "white" || label.trim().toLowerCase() === "cream" ? "#1c1c1c" : "#fff"} stroke="none" />
                 <ellipse cx="78" cy="62" rx="38" ry="13" transform="rotate(-24 78 62)" />
                 <ellipse cx="78" cy="62" rx="58" ry="22" transform="rotate(-24 78 62)" opacity=".7" />
                 <ellipse cx="78" cy="62" rx="80" ry="33" transform="rotate(-24 78 62)" opacity=".45" />
             </g>
-            <circle cx="42" cy="74" r="5" fill="#fff" />
-            <text x="10" y="134" fill="#fff" fontSize="19" fontWeight="700" letterSpacing="-0.8" fontFamily="var(--font-sans)">
+            <circle cx="42" cy="74" r="5" fill={label.trim().toLowerCase() === "white" || label.trim().toLowerCase() === "cream" ? "#1c1c1c" : "#fff"} />
+            <text x="10" y="134" fill={label.trim().toLowerCase() === "white" || label.trim().toLowerCase() === "cream" ? "#1c1c1c" : "#fff"} fontSize="19" fontWeight="700" letterSpacing="-0.8" fontFamily="var(--font-sans)">
                 {label.slice(0, 10)}
             </text>
-            <rect x="10" y="142" width="46" height="2.5" fill="#fff" opacity=".75" />
-            <rect x="10" y="148" width="30" height="2.5" fill="#fff" opacity=".75" />
+            <rect x="10" y="142" width="46" height="2.5" fill={label.trim().toLowerCase() === "white" || label.trim().toLowerCase() === "cream" ? "#1c1c1c" : "#fff"} opacity=".75" />
+            <rect x="10" y="148" width="30" height="2.5" fill={label.trim().toLowerCase() === "white" || label.trim().toLowerCase() === "cream" ? "#1c1c1c" : "#fff"} opacity=".75" />
         </svg>
     )
 }

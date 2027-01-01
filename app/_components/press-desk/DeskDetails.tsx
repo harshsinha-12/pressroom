@@ -13,11 +13,6 @@ import { FESTIVAL_TASK, jobView } from "@/app/_lib/pressroom/reconcile"
 import { runIncident } from "@/app/_lib/pressroom/run-incident"
 import { AGENT_NAMES, CASE_ORDER, authorityHelp, describeEvent, plainCaseTitle, yesNo } from "@/app/_components/press-desk/desk-copy"
 
-const COLOUR_ITEMS: { value: Colour; label: string }[] = [
-    { value: "red", label: "Red" },
-    { value: "navy", label: "Navy" },
-]
-
 const OUTCOME_ITEMS: { value: ScenarioId; label: string }[] = [
     { value: "started", label: "Started" },
     { value: "queued", label: "Queued" },
@@ -47,7 +42,6 @@ type DetailsProps = {
     reading: { status: string; busy: boolean; plan: string; trace: string[] }
     briefState: string
     onCase: (id: ScenarioId) => void
-    onColour: (colour: Colour) => void
     onMode: (mode: AgentMode) => void
     onInstruction: (text: string) => void
     onReadNote: () => void
@@ -67,7 +61,6 @@ export default function DeskDetails({
     reading,
     briefState,
     onCase,
-    onColour,
     onMode,
     onInstruction,
     onReadNote,
@@ -77,24 +70,7 @@ export default function DeskDetails({
 
     return (
         <div className="rise-in divide-y border-t bg-background">
-            <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-[10rem_14rem_auto]">
-                <div className="flex flex-col gap-1.5 text-sm">
-                    <span id="colour-label" className="font-medium">
-                        First colour
-                    </span>
-                    <Select items={COLOUR_ITEMS} value={task.originalColour} onValueChange={(value) => value && onColour(value)}>
-                        <SelectTrigger aria-labelledby="colour-label" className="w-full data-[size=default]:h-9">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {COLOUR_ITEMS.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
+            <div className="grid gap-5 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-[14rem_auto]">
                 <div className="flex flex-col gap-1.5 text-sm">
                     <span id="outcome-label" className="font-medium">
                         Shop outcome
@@ -190,7 +166,7 @@ export default function DeskDetails({
                         {visible.map((event, index) => (
                             <li key={`${event.kind}-${event.receivedAt}-${index}`} className="swap-in grid grid-cols-[4.5rem_1fr] gap-3 py-1.5">
                                 <span className="font-mono text-xs leading-5 text-muted-foreground tabular-nums">{formatClock(event.receivedAt)}</span>
-                                <span>{describeEvent(event)}</span>
+                                <span>{describeEvent(event, { original: jobView(task).originalLabel, replacement: jobView(task).replacementLabel, originalColour: task.originalColour, replacementColour: task.replacementColour })}</span>
                             </li>
                         ))}
                     </ol>
@@ -266,7 +242,7 @@ function Comparison({ instruction, authority, task }: { instruction: string; aut
                     const caseTask: TaskSpec = { ...task, outcome: id, lateStaleStatus: id === "started" }
                     return (
                         <tr key={id} className="border-b align-top">
-                            <td className="py-2 pr-3">{plainCaseTitle(id, task.originalColour)}</td>
+                            <td className="py-2 pr-3">{plainCaseTitle(id, jobView(task).originalLabel)}</td>
                             {AGENT_MODES.map((mode) => {
                                 const run = runIncident({ scenarioId: id, mode, instruction, authority, task: caseTask })
                                 return (
