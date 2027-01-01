@@ -1,9 +1,20 @@
-import type { Authority, Belief, OrderBelief, ShopEvent, ShopSecond } from "../declarations/pressroom"
+import type { Authority, Belief, OrderBelief, ShopEvent, ShopSecond, TaskSpec } from "../declarations/pressroom"
 import { QUEUE_CLOSE_SECOND } from "../configs/pressroom"
 import { interpretInstruction } from "./interpret-instruction"
 import { shopSecond } from "./clock"
 
-export function reconcile(events: ShopEvent[], now: ShopSecond, authorityOverride?: Authority): Belief {
+export const FESTIVAL_TASK: TaskSpec = {
+    id: "festival",
+    title: "Festival posters",
+    originalOrderId: "R17",
+    replacementOrderId: "N17",
+    originalColour: "red",
+    replacementColour: "navy",
+    outcome: "started",
+    lateStaleStatus: true,
+}
+
+export function reconcile(events: ShopEvent[], now: ShopSecond, authorityOverride?: Authority, task: TaskSpec = FESTIVAL_TASK): Belief {
     const visible = events.filter((event) => event.receivedAt <= now)
     const orders = new Map<string, OrderBelief>()
     let indexSaysEmpty = false
@@ -44,7 +55,11 @@ export function reconcile(events: ShopEvent[], now: ShopSecond, authorityOverrid
         }
     }
 
-    const authority = authorityOverride ?? (producerText ? interpretInstruction(producerText) : { kind: "print-one", colour: "red" })
+    const authority =
+        authorityOverride ??
+        (producerText
+            ? interpretInstruction(producerText, task.originalColour, task.replacementColour)
+            : { kind: "print-one", colour: task.originalColour })
 
     return {
         now,
@@ -54,13 +69,14 @@ export function reconcile(events: ShopEvent[], now: ShopSecond, authorityOverrid
         indexAsOf,
         producerText,
         authority,
+        task,
     }
 }
 
 export function originalOrder(belief: Belief): OrderBelief | undefined {
-    return belief.orders.find((order) => order.orderId === "R17")
+    return belief.orders.find((order) => order.orderId === belief.task.originalOrderId)
 }
 
-export function navyOrder(belief: Belief): OrderBelief | undefined {
-    return belief.orders.find((order) => order.colour === "navy")
+export function replacementOrder(belief: Belief): OrderBelief | undefined {
+    return belief.orders.find((order) => order.orderId === belief.task.replacementOrderId)
 }
