@@ -204,7 +204,7 @@ export default function ChatDesk() {
     return (
         <div className="flex min-h-dvh flex-col bg-background">
             <SiteHeader onStartTour={() => setTourStep(0)} />
-            <main id="main" className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-6 pb-4 md:px-6">
+            <main id="main" className="mx-auto flex w-full max-w-3xl flex-col px-4 pt-6 pb-4 md:px-6">
                 {tourStep !== null ? (
                     <DeskTour
                         step={tourStep}
@@ -214,7 +214,7 @@ export default function ChatDesk() {
                     />
                 ) : null}
 
-                <div className="flex flex-1 flex-col gap-8 pb-52" aria-live="polite">
+                <div className="flex flex-col gap-8" aria-live="polite">
                     {turns.length === 0 ? (
                         <div className="pt-10">
                             <h1 className="text-3xl font-semibold tracking-[-0.04em]">What job should we check?</h1>
@@ -251,7 +251,7 @@ export default function ChatDesk() {
                     ))}
                 </div>
 
-                <div className="sticky bottom-0 bg-background pt-2 pb-3">
+                <div className="sticky bottom-0 mt-6 bg-background pt-2 pb-3">
                     <div className="mb-2">
                         <p className="mb-2 text-xs text-muted-foreground">
                             {busy ? "Reading the job" : followSource === "starter" ? "Start with a job" : followSource === "model" ? "Follow-ups from this question" : "Related questions"}
@@ -264,7 +264,7 @@ export default function ChatDesk() {
                                     data-sound="select"
                                     disabled={busy}
                                     title={item.text}
-                                    className="pressable shrink-0 rounded-full border bg-background px-3 py-1.5 text-sm hover:bg-secondary disabled:opacity-50"
+                                    className="pressable max-w-full rounded-full border bg-background px-3 py-1.5 text-left text-sm whitespace-normal hover:bg-secondary disabled:opacity-50"
                                     onClick={() => void send(item.text)}
                                 >
                                     {item.label}
