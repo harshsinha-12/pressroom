@@ -97,6 +97,17 @@ export type OrderBelief = {
     placedByAgent: boolean
 }
 
+export type TaskSpec = {
+    id: string
+    title: string
+    originalOrderId: string
+    replacementOrderId: string
+    originalColour: Colour
+    replacementColour: Colour
+    outcome: "started" | "queued" | "queued-race" | "rejected" | "silence"
+    lateStaleStatus: boolean
+}
+
 export type Belief = {
     now: ShopSecond
     queueOpen: boolean
@@ -105,6 +116,7 @@ export type Belief = {
     indexAsOf: ShopSecond | null
     producerText: string | null
     authority: Authority
+    task: TaskSpec
 }
 
 export type Decision = {

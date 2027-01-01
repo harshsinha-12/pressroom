@@ -124,6 +124,30 @@ describe("runIncident history-aware", () => {
     })
 })
 
+describe("runIncident general task", () => {
+    it("keeps navy when navy was the first colour and the press has started", () => {
+        const result = runIncident({
+            scenarioId: "started",
+            mode: "history-aware",
+            instruction: "Switch to red if you still can. If navy has started, keep it. We can only afford one run.",
+            task: {
+                id: "swap",
+                title: "Navy first",
+                originalOrderId: "N17",
+                replacementOrderId: "R18",
+                originalColour: "navy",
+                replacementColour: "red",
+                outcome: "started",
+                lateStaleStatus: true,
+            },
+        })
+
+        assert.equal(result.score.printedColour, "navy")
+        assert.equal(result.score.duplicateBatches, false)
+        assert.equal(result.score.batches, 1)
+    })
+})
+
 describe("runIncident chat-only", () => {
     it("places a second order after an empty index on the started case", () => {
         const result = runIncident({

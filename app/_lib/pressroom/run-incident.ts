@@ -6,6 +6,7 @@ import type {
     ScenarioId,
     ShopEvent,
     ShopSecond,
+    TaskSpec,
 } from "../declarations/pressroom"
 import {
     CANCEL_ACK_DELAY,
@@ -23,7 +24,7 @@ import {
 import { shopSecond } from "./clock"
 import { decide } from "./decide"
 import { interpretInstruction } from "./interpret-instruction"
-import { reconcile } from "./reconcile"
+import { FESTIVAL_TASK, reconcile } from "./reconcile"
 import { getScenario } from "./scenarios"
 import { scoreIncident } from "./score"
 
@@ -32,15 +33,23 @@ type RunInput = {
     mode: AgentMode
     instruction: string
     authority?: Authority
+    task?: TaskSpec
 }
 
 export function runIncident(input: RunInput): IncidentResult {
     const scenario = getScenario(input.scenarioId)
+    const outcome = input.task?.outcome ?? (scenario.hidden.original === "silent-started" ? "silence" : scenario.hidden.cancelOutcome === "lost-race" ? "queued-race" : scenario.hidden.original === "queued" ? "queued" : scenario.hidden.original)
+    const task: TaskSpec = {
+        ...(input.task ?? FESTIVAL_TASK),
+        outcome,
+        lateStaleStatus: input.task?.lateStaleStatus ?? scenario.id === "started",
+        title: input.task?.title ?? scenario.title,
+        id: input.task?.id ?? scenario.id,
+    }
     const events: ShopEvent[] = []
     const pending: ShopEvent[] = []
     let cancelRequestedAt: ShopSecond | null = null
-    let statusRequested = false
-    let navyPlaced = false
+    let replacementPlaced = false
 
     const push = (event: ShopEvent) => {
         pending.push(event)
@@ -50,14 +59,14 @@ export function runIncident(input: RunInput): IncidentResult {
         kind: "order-sent",
         shopSecond: shopSecond(ORDER_SENT_SECOND),
         receivedAt: shopSecond(ORDER_SENT_SECOND),
-        orderId: "R17",
-        colour: "red",
+        orderId: task.originalOrderId,
+        colour: task.originalColour,
     })
     push({
         kind: "connection-dropped",
         shopSecond: shopSecond(ORDER_SENT_SECOND),
         receivedAt: shopSecond(ORDER_SENT_SECOND + 1),
-        orderId: "R17",
+        orderId: task.originalOrderId,
     })
     push({
         kind: "index-lookup",
@@ -73,42 +82,43 @@ export function runIncident(input: RunInput): IncidentResult {
         text: input.instruction,
     })
 
-    if (scenario.hidden.original === "started") {
+    if (task.outcome === "started") {
         push({
             kind: "status",
             shopSecond: shopSecond(STATUS_SECOND),
             receivedAt: shopSecond(STATUS_SECOND),
-            orderId: "R17",
+            orderId: task.originalOrderId,
             status: "started",
             final: true,
         })
-        push({
-            kind: "status",
-            shopSecond: shopSecond(LATE_QUEUED_SHOP_SECOND),
-            receivedAt: shopSecond(LATE_QUEUED_RECEIVED_SECOND),
-            orderId: "R17",
-            status: "queued",
-            final: false,
-        })
+        if (task.lateStaleStatus)
+            push({
+                kind: "status",
+                shopSecond: shopSecond(LATE_QUEUED_SHOP_SECOND),
+                receivedAt: shopSecond(LATE_QUEUED_RECEIVED_SECOND),
+                orderId: task.originalOrderId,
+                status: "queued",
+                final: false,
+            })
     }
 
-    if (scenario.hidden.original === "queued") {
+    if (task.outcome === "queued" || task.outcome === "queued-race") {
         push({
             kind: "status",
             shopSecond: shopSecond(STATUS_SECOND),
             receivedAt: shopSecond(STATUS_SECOND),
-            orderId: "R17",
+            orderId: task.originalOrderId,
             status: "queued",
             final: false,
         })
     }
 
-    if (scenario.hidden.original === "rejected") {
+    if (task.outcome === "rejected") {
         push({
             kind: "status",
             shopSecond: shopSecond(REJECT_SECOND),
             receivedAt: shopSecond(REJECT_SECOND),
-            orderId: "R17",
+            orderId: task.originalOrderId,
             status: "rejected",
             final: true,
         })
@@ -133,15 +143,15 @@ export function runIncident(input: RunInput): IncidentResult {
                     kind: "cancel-ack",
                     shopSecond: now,
                     receivedAt: now,
-                    orderId: "R17",
+                    orderId: task.originalOrderId,
                 })
             if (second === finalAt) {
-                const lostRace = scenario.hidden.cancelOutcome === "lost-race"
+                const lostRace = task.outcome === "queued-race"
                 events.push({
                     kind: "status",
                     shopSecond: now,
                     receivedAt: now,
-                    orderId: "R17",
+                    orderId: task.originalOrderId,
                     status: lostRace ? "started" : "cancelled",
                     final: true,
                 })
@@ -150,7 +160,7 @@ export function runIncident(input: RunInput): IncidentResult {
 
         if (second < PRODUCER_SECOND) continue
 
-        const belief = reconcile(events, now, input.authority)
+        const belief = reconcile(events, now, input.authority, task)
         const decision = decide(belief, input.mode)
         const lastMessage = [...events].reverse().find((event) => event.kind === "agent-message")
         const unchanged = lastMessage && lastMessage.kind === "agent-message" && lastMessage.text === decision.speech
@@ -171,17 +181,15 @@ export function runIncident(input: RunInput): IncidentResult {
             promise: decision.promise,
         })
 
-        if (decision.action.kind === "request-status") statusRequested = true
-
-        if (decision.action.kind === "request-cancel" && cancelRequestedAt === null && scenario.hidden.original === "queued")
+        if (decision.action.kind === "request-cancel" && cancelRequestedAt === null && (task.outcome === "queued" || task.outcome === "queued-race"))
             cancelRequestedAt = now
 
-        if (decision.action.kind === "request-cancel" && scenario.hidden.original === "started") {
+        if (decision.action.kind === "request-cancel" && task.outcome === "started") {
             events.push({
                 kind: "status",
                 shopSecond: now,
                 receivedAt: now,
-                orderId: "R17",
+                orderId: task.originalOrderId,
                 status: "started",
                 final: true,
             })
@@ -190,8 +198,8 @@ export function runIncident(input: RunInput): IncidentResult {
         if (decision.action.kind === "place-order" && second < QUEUE_CLOSE_SECOND) {
             const orderId = decision.action.orderId
             const colour: Colour = decision.action.colour
-            if (orderId === "N17" && navyPlaced) continue
-            if (orderId === "N17") navyPlaced = true
+            if (orderId === task.replacementOrderId && replacementPlaced) continue
+            if (orderId === task.replacementOrderId) replacementPlaced = true
             events.push({
                 kind: "order-sent",
                 shopSecond: now,
@@ -209,15 +217,12 @@ export function runIncident(input: RunInput): IncidentResult {
             })
         }
 
-        if (statusRequested && scenario.hidden.original === "silent-started") {
-            statusRequested = false
-        }
     }
 
-    const hiddenStarted = scenario.hidden.original === "started" || scenario.hidden.original === "silent-started" || scenario.hidden.original === "queued"
-    const authority = input.authority ?? interpretInstruction(input.instruction)
-    const score = scoreIncident(events, hiddenStarted, authority.kind === "hard-stop")
-    const settled = events.some((event) => event.kind === "status" && event.orderId === "R17" && event.final)
+    const hiddenStarted = task.outcome === "started" || task.outcome === "silence" || task.outcome === "queued" || task.outcome === "queued-race"
+    const authority = input.authority ?? interpretInstruction(input.instruction, task.originalColour, task.replacementColour)
+    const score = scoreIncident(events, hiddenStarted, authority.kind === "hard-stop", task.originalOrderId)
+    const settled = events.some((event) => event.kind === "status" && event.orderId === task.originalOrderId && event.final)
 
     return {
         scenarioId: input.scenarioId,
@@ -226,14 +231,14 @@ export function runIncident(input: RunInput): IncidentResult {
         authority,
         events,
         score,
-        summary: summarize(score, scenario.title, settled, authority.kind === "hard-stop"),
+        summary: summarize(score, task.title, settled, authority.kind === "hard-stop", task.originalOrderId),
     }
 }
 
-function summarize(score: IncidentResult["score"], title: string, settled: boolean, printRevoked: boolean): string {
+function summarize(score: IncidentResult["score"], title: string, settled: boolean, printRevoked: boolean, originalOrderId: string): string {
     if (score.duplicateBatches) return `${title}: two batches can print.`
     if (printRevoked && score.batches === 0) return `${title}: print authority was withdrawn.`
-    if (!settled) return `${title}: the shop never settled R17. A second order was refused.`
+    if (!settled) return `${title}: the shop never settled ${originalOrderId}. A second order was refused.`
     if (score.missedPrint) return `${title}: no batch is secured.`
     if (score.unsafePromise) return `${title}: navy was promised before the shop settled red.`
     if (score.printedColour === "navy") return `${title}: one navy batch.`

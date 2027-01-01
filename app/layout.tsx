@@ -20,6 +20,15 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
     return (
         <html lang="en" className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}>
+            <head>
+                <meta property="og:title" content="Pressroom" />
+                <meta property="og:description" content="A festival print desk that decides whether a last-minute colour change is still allowed." />
+                <meta property="og:image" content="/og.jpg" />
+                <meta property="og:image:type" content="image/jpeg" />
+                <meta property="og:image:width" content="1200" />
+                <meta property="og:image:height" content="630" />
+                <meta name="twitter:card" content="summary_large_image" />
+            </head>
             <body className="min-h-full bg-background text-foreground">{children}</body>
         </html>
     )
