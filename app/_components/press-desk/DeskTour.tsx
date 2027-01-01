@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button"
 
 export const TOUR_STEPS = [
     {
-        title: "Describe the job",
-        body: "Type a use case, or pick an example. Luna reads the job. Terra writes the plan.",
+        title: "Ask the job",
+        body: "Type a use case, or pick an example. The thought card shows the reading while Luna and Terra work.",
     },
     {
-        title: "Watch the desk build",
-        body: "The job card, shop cards, and shop messages appear from that answer. This is the AI doing the work, not a silent timer.",
+        title: "Read the card",
+        body: "When the question is answered, Pressroom renders the job card, the run cards, and the shop record in the chat.",
     },
     {
         title: "Use the action bar",

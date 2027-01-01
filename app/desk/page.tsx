@@ -16,11 +16,12 @@ export default function DeskPage() {
 
 function DeskSkeleton() {
     return (
-        <div id="main" className="min-h-dvh bg-surface" role="status" aria-label="Opening the desk">
-            <div className="h-14 border-b bg-background" />
-            <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 pt-8 md:px-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                <div className="h-[70vh] animate-pulse rounded-2xl border bg-background" />
-                <div className="h-64 animate-pulse rounded-2xl border bg-background" />
+        <div id="main" className="min-h-dvh bg-background" role="status" aria-label="Opening the desk">
+            <div className="h-14 border-b" />
+            <div className="mx-auto w-full max-w-3xl animate-pulse px-4 pt-10">
+                <div className="h-10 w-72 rounded-lg bg-secondary" />
+                <div className="mt-4 h-5 w-full max-w-md rounded-md bg-secondary" />
+                <div className="mt-16 h-28 rounded-2xl border bg-secondary/60" />
             </div>
         </div>
     )
