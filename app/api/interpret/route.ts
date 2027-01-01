@@ -4,6 +4,21 @@ import type { Colour, TaskSpec } from "@/app/_lib/declarations/pressroom"
 
 const MAX_INSTRUCTION_LENGTH = 500
 const OUTCOMES = ["started", "queued", "queued-race", "rejected", "silence"] as const
+const MODEL_WINDOW_MS = 60_000
+const MODEL_CALLS_PER_VISITOR = 4
+const MODEL_CALLS_PER_WINDOW = 20
+
+type ModelBudget = {
+    windowStartedAt: number
+    globalCalls: number
+    visitors: Map<string, number>
+}
+
+const modelBudget: ModelBudget = {
+    windowStartedAt: Date.now(),
+    globalCalls: 0,
+    visitors: new Map(),
+}
 
 export async function POST(request: Request): Promise<Response> {
     const site = request.headers.get("sec-fetch-site")
@@ -29,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
     const outcome = readOutcome(body)
     const local = orchestrateLocally({ text, originalColour, replacementColour, outcome })
     const key = process.env.OPENAI_API_KEY
-    if (!key) return Response.json(local)
+    if (!key || !takeModelSlot(request)) return Response.json(local)
 
     try {
         const modelled = await orchestrateWithModels({ text, originalColour, replacementColour, outcome }, local, key)
@@ -37,6 +52,28 @@ export async function POST(request: Request): Promise<Response> {
     } catch {
         return Response.json(local)
     }
+}
+
+function takeModelSlot(request: Request): boolean {
+    const now = Date.now()
+    if (now - modelBudget.windowStartedAt >= MODEL_WINDOW_MS) {
+        modelBudget.windowStartedAt = now
+        modelBudget.globalCalls = 0
+        modelBudget.visitors.clear()
+    }
+    if (modelBudget.globalCalls >= MODEL_CALLS_PER_WINDOW) return false
+    const visitor = visitorKey(request)
+    const used = modelBudget.visitors.get(visitor) ?? 0
+    if (used >= MODEL_CALLS_PER_VISITOR) return false
+    modelBudget.visitors.set(visitor, used + 1)
+    modelBudget.globalCalls += 1
+    return true
+}
+
+function visitorKey(request: Request): string {
+    const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    if (forwarded) return forwarded
+    return request.headers.get("x-real-ip")?.trim() || "unknown"
 }
 
 function readColour(body: object, key: string, fallback: Colour): Colour {
